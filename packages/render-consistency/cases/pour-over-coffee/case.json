@@ -1,0 +1,22 @@
+{
+  "case": "Pour-over coffee",
+  "pages": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  "size": { "width": 1280, "height": 720 },
+  "renderers": {
+    "powerpoint": {
+      "name": "PowerPoint",
+      "version": "16.0.17932.21140",
+      "capture": "Windows x64 · Slide.Export PNG · 1280 × 720"
+    },
+    "wps": {
+      "name": "WPS Presentation",
+      "version": "12.2.0.23196",
+      "capture": "Windows x86 · WPS Save As PDF (slides) → MuPDF.js 1.28.6, DeviceRGB at 96 dpi"
+    },
+    "pptxdk": {
+      "name": "pptxdk (import → preview)",
+      "version": "0.2.0 (eaa057592ca6)",
+      "capture": "importPptx → preview"
+    }
+  }
+}

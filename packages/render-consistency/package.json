@@ -1,9 +1,10 @@
 {
   "name": "@pptxbench/render-consistency",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "files": [
-    "dist"
+    "dist",
+    "assets"
   ],
   "type": "module",
   "exports": {
@@ -21,13 +22,18 @@
     "typecheck": "tsc -p tsconfig.node.json --noEmit --pretty false",
     "build": "rm -rf dist && tsc -p tsconfig.build.json --pretty false",
     "test": "node --conditions=source --test --test-reporter=spec 'test/**/*.test.ts'",
-    "test:dist": "node --test --test-reporter=spec 'test/**/*.test.ts'"
+    "test:dist": "node --test --test-reporter=spec 'test/**/*.test.ts'",
+    "compare": "node src/cli.ts"
   },
   "dependencies": {
+    "mdast-util-gfm-table": "^2.0.1",
+    "mdast-util-to-markdown": "^2.2.5",
+    "sharp": "^0.35.6",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@pptxbench/tooling-config": "workspace:*",
+    "@types/mdast": "^4.0.4",
     "@types/node": "catalog:node-24",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
