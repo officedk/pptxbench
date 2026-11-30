@@ -24,6 +24,7 @@ export const reportSchema = z.strictObject({
         id: text,
         name: text,
         version: text,
+        capture: text,
         label: text.optional(),
         note: text.optional(),
         pages: z.array(capture),

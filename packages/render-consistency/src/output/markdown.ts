@@ -1,4 +1,5 @@
 import type { PhrasingContent, Root, Table, Text, Link } from "mdast";
+import { gfmStrikethroughToMarkdown } from "mdast-util-gfm-strikethrough";
 import { gfmTableToMarkdown } from "mdast-util-gfm-table";
 import { toMarkdown } from "mdast-util-to-markdown";
 
@@ -29,7 +30,14 @@ export function markdown(report: Report): string {
     matrix.push([
       text(groupLabel(group)),
       ...report.groups.map((other) => {
-        if (other.id === group.id) return text("—");
+        if (other.id === group.id) {
+          const valid = group.pages.filter(
+            (page) => page.status === "ok",
+          ).length;
+          return text(
+            `${valid ? "0.000" : "—"} · ${valid}/${group.pages.length}`,
+          );
+        }
         const pair = report.pairs.find(
           (p) =>
             (p.left === group.id && p.right === other.id) ||
@@ -80,6 +88,9 @@ export function markdown(report: Report): string {
     ],
   };
   return toMarkdown(tree, {
-    extensions: [gfmTableToMarkdown({ tablePipeAlign: false })],
+    extensions: [
+      gfmStrikethroughToMarkdown(),
+      gfmTableToMarkdown({ tablePipeAlign: false }),
+    ],
   });
 }

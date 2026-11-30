@@ -13,7 +13,11 @@ void test("an offline output package keeps partial coverage, literal labels, ori
   const src = path.join(root, "input"),
     out = path.join(root, "output"),
     detached = path.join(root, "detached");
-  const renderer = { name: "WPS 演示 | [Beta]", version: "1", capture: "PNG" };
+  const renderer = {
+    name: "WPS 演示 | [Beta] ~~test~~",
+    version: "1",
+    capture: "PNG",
+  };
   await mkdir(path.join(src, "renders/a"), { recursive: true });
   await mkdir(path.join(src, "renders/b"));
   await writeFile(path.join(src, "source.pptx"), "opaque");
@@ -43,9 +47,12 @@ void test("an offline output package keeps partial coverage, literal labels, ori
     await sharp(png).resize(1, 1).png().toBuffer(),
   );
   await compare(src, out);
+  await Promise.all([compare(src, out), compare(src, out)]);
   await cp(out, detached, { recursive: true });
   await rm(src, { recursive: true });
+  await writeFile(path.join(detached, "notes.txt"), "Reviewer notes");
   const report = await validateOutput(detached);
+  assert.equal(report.groups[0]?.capture, "PNG");
   assert.equal(report.groups[0]?.name, renderer.name);
   const pair = report.pairs[0]!;
   assert.deepEqual(pair.coverage, { compared: 1, selected: 4 });
@@ -61,6 +68,8 @@ void test("an offline output package keeps partial coverage, literal labels, ori
     assert.deepEqual(await readFile(path.join(detached, original.asset)), png);
   const md = await readFile(path.join(detached, "report.md"), "utf8");
   assert.ok(md.includes("WPS 演示 \\|"));
+  assert.ok(!md.includes("~~test~~"));
+  assert.ok(md.includes("0.000 · 4/4"));
   assert.ok(md.includes("0.000 · 1/4"));
   assert.ok(md.includes("— · 0/4"));
   const figure = pair.pages[0]!.figure;

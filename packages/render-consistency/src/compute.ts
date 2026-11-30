@@ -1,4 +1,4 @@
-import type { Input } from "./input.ts";
+import type { InputGroup } from "./input.ts";
 
 /** Compare equal-sized, white-backed sRGB rasters. Each byte of the returned
  * plane is also the heatmap intensity, before any presentation color mapping. */
@@ -34,7 +34,10 @@ export type PairComparison = {
 export function compareGroups({
   groups,
   pages,
-}: Pick<Input, "groups" | "pages">): PairComparison[] {
+}: {
+  groups: readonly Pick<InputGroup, "id" | "images">[];
+  pages: readonly number[];
+}): PairComparison[] {
   const pairs: PairComparison[] = [];
   for (const [i, left] of groups.entries()) {
     for (const right of groups.slice(i + 1)) {

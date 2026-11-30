@@ -7,6 +7,7 @@ import {
   rename,
   rm,
   lstat,
+  rmdir,
 } from "node:fs/promises";
 import path from "node:path";
 
@@ -19,15 +20,11 @@ export { compareGroups, comparePixels } from "./compute.ts";
 export { drawComparison } from "./figure.ts";
 export { validateOutput } from "./output/index.ts";
 
-function notFound(error: unknown): boolean {
-  return error instanceof Error && "code" in error && error.code === "ENOENT";
-}
-
 async function canonicalPath(target: string): Promise<string> {
   try {
     return await realpath(target);
   } catch (error) {
-    if (!notFound(error)) throw error;
+    if (!hasCode(error, "ENOENT")) throw error;
     return path.join(
       await canonicalPath(path.dirname(target)),
       path.basename(target),
@@ -42,8 +39,36 @@ function contains(parent: string, child: string): boolean {
   );
 }
 
-/** Publish only an independently validated package. A retry may replace a previous
- * report, but never consumes its own input or overwrites unrelated user files. */
+async function verifyIdentical(work: string, dest: string, target: string) {
+  // The existing package is reusable only if every generated file matches.
+  // Extra files such as a reader's annotations stay in place.
+  for (const entry of await readdir(work, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile()) continue;
+    const generated = path.join(entry.parentPath, entry.name);
+    const name = path.relative(work, generated);
+    const current = path.join(dest, name);
+    let identical = false;
+    try {
+      identical =
+        (await realpath(current)) === path.join(target, name) &&
+        (await lstat(current)).isFile() &&
+        (await readFile(generated)).equals(await readFile(current));
+    } catch (readError) {
+      if (!hasCode(readError, "ENOENT")) throw readError;
+    }
+    if (!identical)
+      throw new Error(
+        "Destination contains different files. Use a new or empty output directory: " +
+          dest,
+      );
+  }
+}
+
+/** Publish a fully validated directory with one rename. An identical run can share
+ * its destination, including when a second process publishes there first. */
 export async function compare(
   inputDirectory: string,
   outputDirectory: string,
@@ -60,45 +85,34 @@ export async function compare(
   ) as { version: string };
   const parent = path.dirname(dest);
   await mkdir(parent, { recursive: true });
-  const lock = path.join(parent, "." + path.basename(dest) + ".pptxbench-lock");
-  await mkdir(lock);
-  let work: string | undefined;
-  let previous: string | undefined;
+  const work = await mkdtemp(path.join(parent, ".pptxbench-"));
   try {
-    let existing = false;
+    await writeOutput(work, input, pairs, version);
+    await validateOutput(work);
+    // Windows cannot rename over an empty directory. rmdir is atomic and can
+    // only remove an empty destination, even if another publisher races us.
     try {
-      const stat = await lstat(dest);
-      if (!stat.isDirectory())
-        throw new Error("Expected an output directory: " + dest);
-      existing = true;
+      await rmdir(dest);
     } catch (error) {
-      if (!notFound(error)) throw error;
-    }
-    if (existing && (await readdir(dest)).length) await validateOutput(dest);
-    work = await mkdtemp(path.join(parent, ".pptxbench-"));
-    const next = path.join(work, "next");
-    await mkdir(next);
-    await writeOutput(next, input, pairs, version);
-    await validateOutput(next);
-    if (existing) {
-      const backup = path.join(work, "previous");
-      await rename(dest, backup);
-      previous = backup;
+      if (!hasCode(error, "ENOENT", "ENOTEMPTY", "EEXIST")) throw error;
     }
     try {
-      await rename(next, dest);
+      await rename(work, dest);
     } catch (error) {
-      if (previous) await rename(previous, dest);
-      previous = undefined;
-      throw error;
+      if (!hasCode(error, "ENOTEMPTY", "EEXIST", "EPERM", "EACCES"))
+        throw error;
+      if (!(await lstat(dest)).isDirectory()) throw error;
+      await verifyIdentical(work, dest, target);
     }
-    previous = undefined;
   } finally {
-    // Keep the backup available if even the filesystem rollback failed.
-    try {
-      if (work && !previous) await rm(work, { recursive: true, force: true });
-    } finally {
-      await rm(lock, { recursive: true, force: true });
-    }
+    await rm(work, { recursive: true, force: true });
   }
+}
+
+function hasCode(error: unknown, ...codes: string[]): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    codes.includes(String(error.code))
+  );
 }
