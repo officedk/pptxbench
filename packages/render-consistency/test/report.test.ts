@@ -16,7 +16,6 @@ void test("an offline output package keeps partial coverage, literal labels, ori
   const renderer = {
     name: "WPS 演示 | [Beta] ~~test~~",
     version: "1",
-    capture: "PNG",
   };
   await mkdir(path.join(src, "renders/a"), { recursive: true });
   await mkdir(path.join(src, "renders/b"));
@@ -52,11 +51,20 @@ void test("an offline output package keeps partial coverage, literal labels, ori
   await rm(src, { recursive: true });
   await writeFile(path.join(detached, "notes.txt"), "Reviewer notes");
   const report = await validateOutput(detached);
-  assert.equal(report.groups[0]?.capture, "PNG");
+  assert.ok(!Object.hasOwn(report.groups[0]!, "capture"));
   assert.equal(report.groups[0]?.name, renderer.name);
   const pair = report.pairs[0]!;
   assert.deepEqual(pair.coverage, { compared: 1, selected: 4 });
+  assert.deepEqual(report.metric, {
+    id: "top-tile-mean-max-rgb",
+    columns: 2,
+    rows: 2,
+    selectedCount: 4,
+  });
   assert.equal(pair.distance, 0);
+  assert.equal(pair.wholePageDistance, 0);
+  assert.deepEqual(pair.pages[0]?.selectedTiles, [0, 1, 2, 3]);
+  assert.equal(report.pairs[1]?.wholePageDistance, null);
   assert.equal(report.pairs[1]?.distance, null);
   assert.deepEqual(
     report.groups[1]!.pages.map((x) => x.status),
@@ -69,9 +77,9 @@ void test("an offline output package keeps partial coverage, literal labels, ori
   const md = await readFile(path.join(detached, "report.md"), "utf8");
   assert.ok(md.includes("WPS 演示 \\|"));
   assert.ok(!md.includes("~~test~~"));
-  assert.ok(md.includes("0.000 · 4/4"));
-  assert.ok(md.includes("0.000 · 1/4"));
-  assert.ok(md.includes("— · 0/4"));
+  assert.ok(md.includes("0.000 / 0.000 (4/4)"));
+  assert.ok(md.includes("0.000 / 0.000 (1/4)"));
+  assert.ok(md.includes("— (0/4)"));
   const figure = pair.pages[0]!.figure;
   assert.ok(md.includes(figure));
   await rm(path.join(detached, figure));

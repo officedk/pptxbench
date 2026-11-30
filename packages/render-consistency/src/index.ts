@@ -16,7 +16,7 @@ import { readInput } from "./input.ts";
 import { validateOutput, writeOutput } from "./output/index.ts";
 
 export { readInput } from "./input.ts";
-export { compareGroups, comparePixels } from "./compute.ts";
+export { compareGroups, comparePixels, comparePage } from "./compute.ts";
 export { drawComparison } from "./figure.ts";
 export { validateOutput } from "./output/index.ts";
 

@@ -1,4 +1,5 @@
 import type { InputGroup } from "./input.ts";
+import { tileGrid, tileBounds, type Size } from "./tiles.ts";
 
 /** Compare equal-sized, white-backed sRGB rasters. Each byte of the returned
  * plane is also the heatmap intensity, before any presentation color mapping. */
@@ -21,12 +22,45 @@ export function comparePixels(left: Uint8Array, right: Uint8Array) {
   return { differences, distance: sum / (255 * differences.length) };
 }
 
-type PageDifference = ReturnType<typeof comparePixels> & { page: number };
+/** Rank tiles by mean max-channel RGB error. Ties select earlier row-major IDs.
+ * Each selected tile gets one vote, including on non-divisible canvas sizes. */
+export function comparePage(left: Uint8Array, right: Uint8Array, size: Size) {
+  const grid = tileGrid(size);
+  if (left.length !== size.width * size.height * 3)
+    throw new Error("RGB raster length must match the page size");
+  const { differences, distance: wholePageDistance } = comparePixels(
+    left,
+    right,
+  );
+  const tiles = Array.from({ length: grid.rows * grid.columns }, (_, id) => {
+    const bounds = tileBounds(size, grid, id);
+    let sum = 0;
+    for (let y = bounds.top; y < bounds.bottom; y++) {
+      const row = y * size.width;
+      for (let x = bounds.left; x < bounds.right; x++)
+        sum += differences[row + x]!;
+    }
+    const area = (bounds.right - bounds.left) * (bounds.bottom - bounds.top);
+    return { id, mean: sum / (255 * area) };
+  });
+  const selected = tiles
+    .sort((a, b) => b.mean - a.mean || a.id - b.id)
+    .slice(0, grid.selectedCount);
+  return {
+    differences,
+    wholePageDistance,
+    distance: selected.reduce((sum, t) => sum + t.mean, 0) / selected.length,
+    selectedTiles: selected.map((t) => t.id),
+  };
+}
+
+type PageDifference = ReturnType<typeof comparePage> & { page: number };
 export type PairComparison = {
   left: string;
   right: string;
   pages: PageDifference[];
   distance: number | null;
+  wholePageDistance: number | null;
   coverage: { compared: number; selected: number };
 };
 
@@ -34,9 +68,11 @@ export type PairComparison = {
 export function compareGroups({
   groups,
   pages,
+  size,
 }: {
   groups: readonly Pick<InputGroup, "id" | "images">[];
   pages: readonly number[];
+  size: Size;
 }): PairComparison[] {
   const pairs: PairComparison[] = [];
   for (const [i, left] of groups.entries()) {
@@ -46,7 +82,7 @@ export function compareGroups({
         const a = left.images.get(page);
         const b = right.images.get(page);
         if (a?.status === "ok" && b?.status === "ok")
-          results.push({ page, ...comparePixels(a.rgb, b.rgb) });
+          results.push({ page, ...comparePage(a.rgb, b.rgb, size) });
       }
       pairs.push({
         left: left.id,
@@ -54,6 +90,10 @@ export function compareGroups({
         pages: results,
         distance: results.length
           ? results.reduce((sum, x) => sum + x.distance, 0) / results.length
+          : null,
+        wholePageDistance: results.length
+          ? results.reduce((sum, x) => sum + x.wholePageDistance, 0) /
+            results.length
           : null,
         coverage: { compared: results.length, selected: pages.length },
       });
