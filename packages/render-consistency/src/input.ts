@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import sharp from "sharp";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { z } from "zod";
+
+import { inspectPng } from "./png.ts";
 
 const text = z.string().min(1);
 const positive = z.number().int().positive();
@@ -54,6 +56,7 @@ export type GroupLabel = {
   version: string;
   label?: string | undefined;
   note?: string | undefined;
+  capture: string;
 };
 export type InputGroup = GroupLabel & { images: Map<number, Capture> };
 export type Input = {
@@ -79,22 +82,26 @@ async function listFiles(root: string, prefix = ""): Promise<string[]> {
 
 async function decode(png: Buffer, size: Input["size"]): Promise<Capture> {
   try {
-    const decoder = sharp(png, { failOn: "warning" });
-    const meta = await decoder.metadata();
-    if (meta.format !== "png" || (meta.pages ?? 1) !== 1)
-      return { status: "invalid-png" };
+    const meta = await inspectPng(png);
     if (meta.width !== size.width || meta.height !== size.height)
       return {
         status: "size-mismatch",
         actual: { width: meta.width, height: meta.height },
       };
-    const rgb = await decoder
-      .pipelineColourspace("srgb")
-      .flatten({ background: "#fff" })
-      .removeAlpha()
-      .toColourspace("srgb")
-      .raw({ depth: "uchar" })
-      .toBuffer();
+    // Skia interprets embedded ICC profiles and PNG gamma/chromaticities when
+    // painting into the sRGB canvas. Keep the submitted PNG intact for inspection.
+    const canvas = createCanvas(size.width, size.height);
+    const context = canvas.getContext("2d", { colorSpace: "srgb" });
+    context.fillStyle = "white";
+    context.fillRect(0, 0, size.width, size.height);
+    context.drawImage(await loadImage(png), 0, 0);
+    const rgba = context.getImageData(0, 0, size.width, size.height).data;
+    const rgb = Buffer.allocUnsafe(size.width * size.height * 3);
+    for (let source = 0, target = 0; source < rgba.length; source += 4) {
+      rgb[target++] = rgba[source]!;
+      rgb[target++] = rgba[source + 1]!;
+      rgb[target++] = rgba[source + 2]!;
+    }
     return { status: "ok", png, rgb };
   } catch {
     return { status: "invalid-png" };
@@ -151,6 +158,7 @@ export async function readInput(root: string): Promise<Input> {
       name: group.name,
       version: group.version,
       label: group.label,
+      capture: group.capture,
       note: group.note,
       images,
     });

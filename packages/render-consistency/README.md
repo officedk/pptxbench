@@ -4,7 +4,7 @@ Compare how different engines render the same PPTX. The report shows where each 
 
 ## CLI
 
-Run from this package directory.
+Run from this package directory. Use a new or empty output directory, or rerun against an identical report.
 
 ```sh
 pnpm run compare <input-dir> <output-dir>

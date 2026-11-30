@@ -1,11 +1,10 @@
-import { mkdir, readFile, writeFile, lstat, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, lstat, realpath } from "node:fs/promises";
 import path from "node:path";
-
-import sharp from "sharp";
 
 import type { PairComparison } from "../compute.ts";
 import { drawComparison } from "../figure.ts";
 import type { Input } from "../input.ts";
+import { inspectPng } from "../png.ts";
 import { markdown } from "./markdown.ts";
 import {
   figureAsset,
@@ -89,8 +88,15 @@ function requireRelation(valid: boolean, field: string): void {
 /** Re-open the delivered files. The canonical Markdown is derived from this same
  * JSON, so verifying it checks its links without a second Markdown parser. */
 export async function validateOutput(root: string): Promise<Report> {
+  const base = await realpath(root);
+  async function readAsset(name: string) {
+    const file = path.join(base, name);
+    if ((await realpath(file)) !== file || !(await lstat(file)).isFile())
+      throw new Error("Expected a file inside the output package: " + name);
+    return readFile(file);
+  }
   const report = reportSchema.parse(
-    JSON.parse(await readFile(path.join(root, "report.json"), "utf8")),
+    JSON.parse((await readAsset("report.json")).toString("utf8")),
   );
   const { groups, pages, pairs } = report;
   requireRelation(new Set(pages).size === pages.length, "duplicate slide");
@@ -98,22 +104,14 @@ export async function validateOutput(root: string): Promise<Report> {
     new Set(groups.map((g) => g.id)).size === groups.length,
     "duplicate group",
   );
-  const owned = new Set(["report.md", "report.json"]);
   async function verifyPng(name: string, original: boolean) {
-    owned.add(name);
     try {
-      const image = sharp(await readFile(path.join(root, name)), {
-        failOn: "warning",
-      });
-      const meta = await image.metadata();
+      const size = await inspectPng(await readAsset(name));
       if (
-        meta.format !== "png" ||
-        (original &&
-          (meta.width !== report.size.width ||
-            meta.height !== report.size.height))
+        original &&
+        (size.width !== report.size.width || size.height !== report.size.height)
       )
-        throw new Error("Unexpected image format or size");
-      await image.raw().toBuffer();
+        throw new Error("Unexpected original image dimensions");
     } catch (cause) {
       throw new Error("Invalid output image: " + name, { cause });
     }
@@ -170,24 +168,7 @@ export async function validateOutput(root: string): Promise<Report> {
       );
     }
   }
-  if (
-    (await readFile(path.join(root, "report.md"), "utf8")) !== markdown(report)
-  )
+  if ((await readAsset("report.md")).toString("utf8") !== markdown(report))
     throw new Error("report.md does not match report.json or its asset links");
-  // Refuse to replace an existing directory containing the user's unrelated files.
-  async function verifyContents(prefix: string): Promise<void> {
-    for (const name of await readdir(path.join(root, prefix))) {
-      const relative = path.posix.join(prefix, name),
-        stat = await lstat(path.join(root, relative));
-      if (
-        stat.isDirectory() &&
-        [...owned].some((file) => file.startsWith(relative + "/"))
-      )
-        await verifyContents(relative);
-      else if (!stat.isFile() || !owned.has(relative))
-        throw new Error("Unexpected output entry: " + relative);
-    }
-  }
-  await verifyContents("");
   return report;
 }

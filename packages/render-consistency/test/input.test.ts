@@ -55,6 +55,24 @@ void test("reads original page numbers, white-backs transparency and hashes the 
   assert.equal(image.status, "ok");
   if (image.status === "ok") assert.deepEqual([...image.rgb], [255, 255, 255]);
   assert.equal(input.groups[0]!.images.get(3)?.status, "missing");
+  // One opaque linear-light gray pixel, RGB 128 with a PNG gAMA value of 1.
+  const linear = path.join(root, "renders/a/3.png");
+  await writeFile(
+    linear,
+    Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAABGdBTUEAAYagMeiWXwAAAA1JREFUeAFjaGho+A8ABYQCgH695dQAAAAASUVORK5CYII=",
+      "base64",
+    ),
+  );
+  const gray = (await readInput(root)).groups[0]!.images.get(3)!;
+  assert.equal(gray.status, "ok");
+  if (gray.status === "ok") assert.deepEqual([...gray.rgb], [188, 188, 188]);
+  await writeFile(linear, png.subarray(0, png.length - 12));
+  assert.equal(
+    (await readInput(root)).groups[0]!.images.get(3)?.status,
+    "invalid-png",
+  );
+  await rm(linear);
   await rename(root, path.join(dir, "after"));
   root = path.join(dir, "after");
   await utimes(path.join(root, "source.pptx"), new Date(0), new Date(0));

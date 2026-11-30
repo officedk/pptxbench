@@ -20,18 +20,38 @@ void test("the plate contains both rasters and the fixed-scale heatmap at the sa
     .removeAlpha()
     .raw()
     .toBuffer({ resolveWithObject: true });
-  // The green source pixel uniquely locates the second panel. The third panel
-  // must show its full-intensity delta, while the adjacent unchanged pixel is black.
-  let green = -1;
-  for (let i = 0; i < data.length; i += 3) {
-    if (data[i] === 0 && data[i + 1] === 255 && data[i + 2] === 0) {
-      green = i / 3;
-      break;
-    }
-  }
+  const green =
+    data.findIndex(
+      (_, i) =>
+        i % 3 === 0 &&
+        data[i] === 0 &&
+        data[i + 1] === 255 &&
+        data[i + 2] === 0,
+    ) / 3;
   assert.ok(green >= 0);
+  const x = green % info.width;
   const y = Math.floor(green / info.width);
-  const heatRow = data.subarray((green + 2) * 3, (y + 1) * info.width * 3);
-  assert.ok(heatRow.includes(Buffer.from([255, 255, 255, 0, 0, 0])));
+  assert.ok(x >= info.width / 3 && x < (info.width * 2) / 3);
+  const leftX = 20;
+  const heatX = x + (x - leftX);
+  const pixel = (col: number) =>
+    Array.from(
+      data.subarray((y * info.width + col) * 3, (y * info.width + col) * 3 + 3),
+    );
+  assert.deepEqual(pixel(leftX), [0, 0, 0]);
+  assert.deepEqual(pixel(heatX), [255, 255, 255]);
+  assert.deepEqual(pixel(heatX + 1), [0, 0, 0]);
   assert.equal(measured.distance, 0.25);
+  await assert.rejects(
+    drawComparison({
+      sample: "Bad raster",
+      page: 1,
+      size: { width: 2, height: 2 },
+      left: { label: "A", rgb: left },
+      right: { label: "B", rgb: right },
+      distance: 0,
+      differences: Buffer.alloc(3),
+    }),
+    /length|size/i,
+  );
 });
