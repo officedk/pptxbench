@@ -32,8 +32,8 @@ void test("reads original page numbers, white-backs transparency and hashes the 
         pages: [1, 3],
         size: { width: 1, height: 1 },
         renderers: {
-          a: { name: "A", version: "1", capture: "PNG" },
-          b: { name: "B", version: "2", capture: "PNG" },
+          a: { name: "A", version: "1" },
+          b: { name: "B", version: "2" },
         },
       }),
     ),

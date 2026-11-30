@@ -5,6 +5,7 @@ import type { PairComparison } from "../compute.ts";
 import { drawComparison } from "../figure.ts";
 import type { Input } from "../input.ts";
 import { inspectPng } from "../png.ts";
+import { tileGrid } from "../tiles.ts";
 import { markdown } from "./markdown.ts";
 import {
   figureAsset,
@@ -23,6 +24,7 @@ export async function writeOutput(
 ) {
   const report: Report = {
     benchmarkVersion: version,
+    metric: { id: "top-tile-mean-max-rgb", ...tileGrid(input.size) },
     inputSha256: input.digest,
     sample: input.sample,
     size: input.size,
@@ -52,7 +54,8 @@ export async function writeOutput(
     const left = input.groups[a]!,
       right = input.groups[b]!;
     const entries: Report["pairs"][number]["pages"] = [];
-    for (const { page, differences, distance } of pages) {
+    for (const { differences, ...result } of pages) {
+      const { page } = result;
       const l = left.images.get(page),
         r = right.images.get(page);
       if (l?.status !== "ok" || r?.status !== "ok")
@@ -62,15 +65,14 @@ export async function writeOutput(
         figure,
         await drawComparison({
           sample: input.sample,
-          page,
+          ...result,
           size: input.size,
           differences,
-          distance,
           left: { label: groupLabel(left), rgb: l.rgb },
           right: { label: groupLabel(right), rgb: r.rgb },
         }),
       );
-      entries.push({ page, distance, figure });
+      entries.push({ ...result, figure });
     }
     report.pairs.push({ ...pair, pages: entries });
   }
@@ -99,6 +101,13 @@ export async function validateOutput(root: string): Promise<Report> {
     JSON.parse((await readAsset("report.json")).toString("utf8")),
   );
   const { groups, pages, pairs } = report;
+  const grid = tileGrid(report.size);
+  requireRelation(
+    report.metric.columns === grid.columns &&
+      report.metric.rows === grid.rows &&
+      report.metric.selectedCount === grid.selectedCount,
+    "tile grid",
+  );
   requireRelation(new Set(pages).size === pages.length, "duplicate slide");
   requireRelation(
     new Set(groups.map((g) => g.id)).size === groups.length,
@@ -153,17 +162,27 @@ export async function validateOutput(root: string): Promise<Report> {
         "coverage",
       );
       let total = 0;
+      let wholePageTotal = 0;
       for (const [n, result] of pair.pages.entries()) {
         requireRelation(
           result.page === shared[n] &&
             result.figure === figureAsset(i, j, result.page),
           "comparison image path",
         );
+        requireRelation(
+          result.selectedTiles.length === grid.selectedCount &&
+            new Set(result.selectedTiles).size === grid.selectedCount &&
+            result.selectedTiles.every((id) => id < grid.columns * grid.rows),
+          "selected tiles",
+        );
         await verifyPng(result.figure, false);
+        wholePageTotal += result.wholePageDistance;
         total += result.distance;
       }
       requireRelation(
-        pair.distance === (shared.length ? total / shared.length : null),
+        pair.distance === (shared.length ? total / shared.length : null) &&
+          pair.wholePageDistance ===
+            (shared.length ? wholePageTotal / shared.length : null),
         "mean distance",
       );
     }

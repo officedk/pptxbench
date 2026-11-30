@@ -2,6 +2,8 @@ import { fileURLToPath } from "node:url";
 
 import { createCanvas, GlobalFonts, type SKRSContext2D } from "@napi-rs/canvas";
 
+import { tileGrid, tileBounds } from "./tiles.ts";
+
 const fontPath = fileURLToPath(
   new URL("../assets/NotoSansSC-Regular.ttf", import.meta.url),
 );
@@ -18,6 +20,8 @@ type Figure = {
   right: Panel;
   differences: Buffer;
   distance: number;
+  wholePageDistance: number;
+  selectedTiles: readonly number[];
 };
 
 // Break at grapheme boundaries so narrow columns preserve every input label.
@@ -87,37 +91,55 @@ export async function drawComparison(figure: Figure): Promise<Buffer> {
 
   const column = Math.max(360, width);
   const total = margin * 2 + 3 * column + 2 * gap;
-  const scale = Math.max(1, Math.min(3, column / 540));
+  const scale = Math.max(1, Math.min(2.25, column / 720));
   const measure = createCanvas(1, 1).getContext("2d");
   const title = layoutLabel(
     measure,
-    `${figure.sample} · Slide ${figure.page}`,
+    `${figure.sample}, slide ${figure.page}`,
     total - margin * 2,
     Math.round(24 * scale),
   );
   const headings = [
     figure.left.label,
     figure.right.label,
-    `Max |ΔRGB| / 255 · Mean ${figure.distance.toFixed(5)}`,
+    `Top ${figure.selectedTiles.length}: ${figure.distance.toFixed(4)}    Whole page: ${figure.wholePageDistance.toFixed(4)}`,
   ].map((value) => layoutLabel(measure, value, column, Math.round(18 * scale)));
   const low = layoutLabel(
     measure,
-    "0 · Identical",
+    "0 Identical",
     column,
     Math.round(15 * scale),
   );
   const high = layoutLabel(
     measure,
-    "1 · Max channel difference",
+    "1 Max channel difference",
     column,
     Math.round(15 * scale),
   );
+  const selectedLabel = layoutLabel(
+    measure,
+    "Selected tiles",
+    column,
+    Math.round(15 * scale),
+  );
+  const swatch = Math.round(10 * scale);
+  const heatX = margin + 2 * (column + gap);
+  const gradientWidth = Math.min(
+    256,
+    column - low.width - high.width - 2 * gap,
+  );
+  const legendX = heatX + column - high.width - gap - gradientWidth;
   const headingY = margin + title.height;
   const imageY = headingY + Math.max(...headings.map((h) => h.height)) + gap;
   const footerY = imageY + height + gap;
+  const selectedRight = heatX + swatch + gap + selectedLabel.width;
+  const legendY =
+    selectedRight + gap <= legendX - gap - low.width
+      ? footerY
+      : footerY + selectedLabel.height + gap;
   const canvas = createCanvas(
     total,
-    footerY + Math.max(low.height, high.height) + margin,
+    legendY + Math.max(low.height, high.height) + margin,
   );
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#f6f6f6";
@@ -140,13 +162,48 @@ export async function drawComparison(figure: Figure): Promise<Buffer> {
     }
     ctx.putImageData(image, x, imageY);
   }
-  const legendX = total - margin - high.width - gap - 256;
-  paintLabel(ctx, low, legendX - gap - low.width, footerY);
-  const gradient = ctx.createLinearGradient(legendX, 0, legendX + 255, 0);
+  // Draw inside the heatmap only. Leave sub-three-pixel tiles readable at native size.
+  const grid = tileGrid(figure.size);
+  const outline = "#3ad6c6";
+  ctx.strokeStyle = outline;
+  for (const id of figure.selectedTiles) {
+    const { left, top, right, bottom } = tileBounds(figure.size, grid, id);
+    const width = right - left,
+      height = bottom - top;
+    if (Math.min(width, height) < 3) continue;
+    const lineWidth = Math.min(width, height) >= 8 ? 2 : 1;
+    ctx.lineWidth = lineWidth;
+    ctx.strokeRect(
+      heatX + left + lineWidth / 2,
+      imageY + top + lineWidth / 2,
+      width - lineWidth,
+      height - lineWidth,
+    );
+  }
+  ctx.lineWidth = 2;
+  ctx.strokeRect(
+    heatX + 1,
+    footerY + (selectedLabel.height - swatch) / 2,
+    swatch,
+    swatch,
+  );
+  paintLabel(ctx, selectedLabel, heatX + swatch + gap, footerY);
+  paintLabel(ctx, low, legendX - gap - low.width, legendY);
+  const gradient = ctx.createLinearGradient(
+    legendX,
+    0,
+    legendX + gradientWidth - 1,
+    0,
+  );
   gradient.addColorStop(0, "black");
   gradient.addColorStop(1, "white");
   ctx.fillStyle = gradient;
-  ctx.fillRect(legendX, footerY + low.height / 4, 256, low.height / 2);
-  paintLabel(ctx, high, legendX + 256 + gap, footerY);
+  ctx.fillRect(
+    legendX,
+    legendY + low.height / 4,
+    gradientWidth,
+    low.height / 2,
+  );
+  paintLabel(ctx, high, legendX + gradientWidth + gap, legendY);
   return canvas.encode("png");
 }

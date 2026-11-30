@@ -30,7 +30,7 @@ export const manifestSchema = z.strictObject({
       z.strictObject({
         name: text,
         version: text,
-        capture: text,
+
         label: text.optional(),
         note: text.optional(),
         failures: z
@@ -56,7 +56,6 @@ export type GroupLabel = {
   version: string;
   label?: string | undefined;
   note?: string | undefined;
-  capture: string;
 };
 export type InputGroup = GroupLabel & { images: Map<number, Capture> };
 export type Input = {
@@ -158,7 +157,7 @@ export async function readInput(root: string): Promise<Input> {
       name: group.name,
       version: group.version,
       label: group.label,
-      capture: group.capture,
+
       note: group.note,
       images,
     });

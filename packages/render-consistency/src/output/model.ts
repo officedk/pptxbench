@@ -14,6 +14,12 @@ const capture = z.discriminatedUnion("status", [
 ]);
 export const reportSchema = z.strictObject({
   benchmarkVersion: text,
+  metric: z.object({
+    id: z.literal("top-tile-mean-max-rgb"),
+    columns: page,
+    rows: page,
+    selectedCount: page,
+  }),
   inputSha256: z.string().regex(/^[a-f0-9]{64}$/u),
   sample: text,
   size,
@@ -24,7 +30,7 @@ export const reportSchema = z.strictObject({
         id: text,
         name: text,
         version: text,
-        capture: text,
+
         label: text.optional(),
         note: text.optional(),
         pages: z.array(capture),
@@ -36,15 +42,24 @@ export const reportSchema = z.strictObject({
       left: text,
       right: text,
       distance: distance.nullable(),
+      wholePageDistance: distance.nullable(),
       coverage: z.object({ compared: z.int().nonnegative(), selected: page }),
-      pages: z.array(z.object({ page, distance, figure: text })),
+      pages: z.array(
+        z.object({
+          page,
+          distance,
+          wholePageDistance: distance,
+          selectedTiles: z.array(z.int().nonnegative()),
+          figure: text,
+        }),
+      ),
     }),
   ),
 });
 export type Report = z.infer<typeof reportSchema>;
 
 export function groupLabel(group: GroupLabel): string {
-  return [group.name, group.version, group.label].filter(Boolean).join(" · ");
+  return [group.name, group.version, group.label].filter(Boolean).join(" ");
 }
 // Paths use positions, not display labels. Two labels can be identical or include
 // Markdown syntax, path separators, or characters unavailable on another OS.
