@@ -1,0 +1,12 @@
+import { defineConfig } from "@boringparts/verule";
+
+import { packageFsBoundary } from "./rules/package-fs-boundary.ts";
+
+export default defineConfig({
+  projects: [
+    "tsconfig.json",
+    "packages/tooling-config/tsconfig.json",
+    "packages/render-consistency/tsconfig.json",
+  ],
+  rules: [packageFsBoundary],
+});
