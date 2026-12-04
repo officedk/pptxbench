@@ -2,12 +2,16 @@ import { unzipSync } from "fflate";
 import { z } from "zod";
 
 import { EngineHostError } from "./error.ts";
-import { rasterizePdf } from "./rasterize.ts";
+import {
+  pdfRasterizerDescription,
+  rasterizePdf,
+  validateSlideExportOptions,
+} from "./rasterize.ts";
 import { SshTunnel, connection } from "./ssh.ts";
 
 export { deployEngineHost } from "./deploy.ts";
 export { EngineHostError } from "./error.ts";
-
+export { LibreOfficeHost } from "./libreoffice.ts";
 export { rasterizePdf } from "./rasterize.ts";
 
 export type WindowsEngine = "powerpoint" | "wps";
@@ -166,20 +170,7 @@ export class EngineHost {
     options: ExportSlidesRequest,
   ): Promise<SlideExport> {
     const { pptx, width, height, pages } = options;
-    if (
-      ![width, height].every(
-        (value) => Number.isSafeInteger(value) && value > 0,
-      ) ||
-      (pages &&
-        (!pages.length ||
-          new Set(pages).size !== pages.length ||
-          !pages.every((page) => Number.isSafeInteger(page) && page > 0)))
-    ) {
-      throw new EngineHostError(
-        "invalid-export",
-        "Specify positive integer dimensions and distinct one-based pages.",
-      );
-    }
+    validateSlideExportOptions(options);
     const query = new URLSearchParams({
       width: String(width),
       height: String(height),
@@ -202,8 +193,7 @@ export class EngineHost {
         );
         return {
           slides,
-          exportDescription:
-            "WPS vector PDF rendered with MuPDF.js 1.28.6 to sRGB PNG",
+          exportDescription: `WPS vector PDF rendered with ${pdfRasterizerDescription}`,
         };
       }
       if (engine === "powerpoint" && contentType === "application/zip") {

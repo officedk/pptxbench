@@ -1,0 +1,5225 @@
+{
+  "case": "Agent presentation workflow",
+  "environment": {
+    "cpu": "AMD Ryzen 9 7900X 12-Core Processor",
+    "logicalCores": 24,
+    "memoryBytes": 66471579648,
+    "os": "Debian GNU/Linux 12 (bookworm)",
+    "kernel": "6.8.0-139-generic",
+    "containerImageDigest": "sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1",
+    "toolVersions": {
+      "anthropic-pptx-skill": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "pptxgenjs": "4.0.1",
+      "pptxdk": "0.3.1",
+      "pptxdk-revision": "f8d00dd9409db7f3937a29f538d682d123ee36c6",
+      "pptxdk-sha256": "8e99bb7fc24505f5e4450f89f0b42a4d992b5a6e9bea69b7457d8c15fc0ae58c",
+      "pptxdk-validation": "0.0.0",
+      "pptxdk-validation-sha256": "45754d6105bee56b6a5906e951a43ecbb53c6c8907829e7c3cbfd8be963ab6f7",
+      "python-pptx": "1.0.2",
+      "python": "Python 3.11.2",
+      "node": "26.13.1",
+      "npm": "11.20.0",
+      "libreoffice": "LibreOffice 7.4.7.2 40(Build:2)",
+      "poppler": "22.12.0-2+deb12u3",
+      "fontconfig": "2.14.1-4"
+    }
+  },
+  "baseline": {
+    "group": "anthropic-pptx-skill",
+    "mode": "cold"
+  },
+  "groups": {
+    "anthropic-pptx-skill": {
+      "name": "Anthropic PPTX Skill",
+      "modes": {
+        "cold": {
+          "warmupRuns": 0,
+          "sampleRuns": 3
+        }
+      },
+      "version": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba"
+    },
+    "pptxdk-cli": {
+      "name": "pptxdk CLI",
+      "modes": {
+        "cold": {
+          "warmupRuns": 0,
+          "sampleRuns": 3
+        }
+      },
+      "version": "0.3.1"
+    },
+    "pptxdk-sdk": {
+      "name": "pptxdk SDK",
+      "modes": {
+        "cold": {
+          "warmupRuns": 0,
+          "sampleRuns": 3
+        },
+        "warm": {
+          "warmupRuns": 1,
+          "sampleRuns": 3
+        }
+      },
+      "version": "0.3.1"
+    }
+  },
+  "tracks": {
+    "create-and-qa": {
+      "name": "Create and QA",
+      "workloads": {
+        "brief": {
+          "name": "One-page brief",
+          "slideCount": 1,
+          "renderedPages": [
+            1
+          ],
+          "size": {
+            "width": 2000,
+            "height": 1125
+          },
+          "dpi": 150,
+          "groups": {
+            "anthropic-pptx-skill": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 46444599,
+                    "validate": 125330172,
+                    "render": 1083007528,
+                    "inspect": 83151007
+                  },
+                  "totalNs": 1387822062,
+                  "peakRssBytes": 341696512,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 55749523,
+                    "validate": 121257178,
+                    "render": 970572255,
+                    "inspect": 85286268
+                  },
+                  "totalNs": 1284694983,
+                  "peakRssBytes": 341614592,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 48446092,
+                    "validate": 117691672,
+                    "render": 935559031,
+                    "inspect": 85225649
+                  },
+                  "totalNs": 1238128584,
+                  "peakRssBytes": 349548544,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-cli": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 582467525,
+                    "validate": 1162502869,
+                    "render": 543012378,
+                    "inspect": 521488
+                  },
+                  "totalNs": 2337573089,
+                  "peakRssBytes": 630484992,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 470198902,
+                    "validate": 1144834697,
+                    "render": 534495281,
+                    "inspect": 568748
+                  },
+                  "totalNs": 2199642835,
+                  "peakRssBytes": 630829056,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 477493823,
+                    "validate": 1170692627,
+                    "render": 546638314,
+                    "inspect": 472258
+                  },
+                  "totalNs": 2247061291,
+                  "peakRssBytes": 631435264,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-sdk": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 382947070,
+                    "validate": 1209807915,
+                    "render": 65496345,
+                    "inspect": 499779
+                  },
+                  "totalNs": 1707985647,
+                  "peakRssBytes": 507338752,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 373309498,
+                    "validate": 1129820976,
+                    "render": 66163373,
+                    "inspect": 470918
+                  },
+                  "totalNs": 1621876802,
+                  "peakRssBytes": 504786944,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 352777348,
+                    "validate": 967691276,
+                    "render": 71056194,
+                    "inspect": 473198
+                  },
+                  "totalNs": 1441183435,
+                  "peakRssBytes": 512245760,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ],
+              "warm": [
+                {
+                  "phases": {
+                    "generate": 15285271,
+                    "validate": 78183786,
+                    "render": 45338573,
+                    "inspect": 133740
+                  },
+                  "totalNs": 139343068,
+                  "peakRssBytes": 539451392,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 18021470,
+                    "validate": 56529670,
+                    "render": 47314776,
+                    "inspect": 129910
+                  },
+                  "totalNs": 122411394,
+                  "peakRssBytes": 546066432,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 8832055,
+                    "validate": 53002574,
+                    "render": 47780994,
+                    "inspect": 99640
+                  },
+                  "totalNs": 110203332,
+                  "peakRssBytes": 548581376,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "comprehensive": {
+          "name": "Ten-page operations review",
+          "slideCount": 10,
+          "renderedPages": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "size": {
+            "width": 2000,
+            "height": 1125
+          },
+          "dpi": 150,
+          "groups": {
+            "anthropic-pptx-skill": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 87703389,
+                    "validate": 207034745,
+                    "render": 2083674386,
+                    "inspect": 98874496
+                  },
+                  "totalNs": 2528734875,
+                  "peakRssBytes": 378970112,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 87324000,
+                    "validate": 197366272,
+                    "render": 2082867860,
+                    "inspect": 97170182
+                  },
+                  "totalNs": 2512820458,
+                  "peakRssBytes": 378363904,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 87673719,
+                    "validate": 194968912,
+                    "render": 2070863116,
+                    "inspect": 97751230
+                  },
+                  "totalNs": 2502335417,
+                  "peakRssBytes": 385302528,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-cli": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 524545840,
+                    "validate": 1528000597,
+                    "render": 1019396185,
+                    "inspect": 4198134
+                  },
+                  "totalNs": 3127574606,
+                  "peakRssBytes": 843223040,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 536287194,
+                    "validate": 1505410055,
+                    "render": 998389157,
+                    "inspect": 4522802
+                  },
+                  "totalNs": 3094960983,
+                  "peakRssBytes": 842694656,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 538594615,
+                    "validate": 1506822310,
+                    "render": 994513282,
+                    "inspect": 4185164
+                  },
+                  "totalNs": 3094124316,
+                  "peakRssBytes": 846016512,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-sdk": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 420688523,
+                    "validate": 1261330235,
+                    "render": 457189951,
+                    "inspect": 4921651
+                  },
+                  "totalNs": 2195543070,
+                  "peakRssBytes": 687783936,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 423118595,
+                    "validate": 1285962248,
+                    "render": 455415069,
+                    "inspect": 4951291
+                  },
+                  "totalNs": 2220041256,
+                  "peakRssBytes": 708714496,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 426722300,
+                    "validate": 1499190779,
+                    "render": 473516049,
+                    "inspect": 3562697
+                  },
+                  "totalNs": 2451547476,
+                  "peakRssBytes": 739913728,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ],
+              "warm": [
+                {
+                  "phases": {
+                    "generate": 47580744,
+                    "validate": 235806523,
+                    "render": 403304742,
+                    "inspect": 2412650
+                  },
+                  "totalNs": 689485669,
+                  "peakRssBytes": 723333120,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 42356585,
+                    "validate": 218111532,
+                    "render": 399266507,
+                    "inspect": 2926289
+                  },
+                  "totalNs": 663029361,
+                  "peakRssBytes": 749121536,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 41646228,
+                    "validate": 200710519,
+                    "render": 397088016,
+                    "inspect": 2401881
+                  },
+                  "totalNs": 642229982,
+                  "peakRssBytes": 764399616,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "long": {
+          "name": "Fifty-page data report",
+          "slideCount": 50,
+          "renderedPages": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16,
+            17,
+            18,
+            19,
+            20,
+            21,
+            22,
+            23,
+            24,
+            25,
+            26,
+            27,
+            28,
+            29,
+            30,
+            31,
+            32,
+            33,
+            34,
+            35,
+            36,
+            37,
+            38,
+            39,
+            40,
+            41,
+            42,
+            43,
+            44,
+            45,
+            46,
+            47,
+            48,
+            49,
+            50
+          ],
+          "size": {
+            "width": 2000,
+            "height": 1125
+          },
+          "dpi": 150,
+          "groups": {
+            "anthropic-pptx-skill": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 234886166,
+                    "validate": 564496955,
+                    "render": 7029014233,
+                    "inspect": 173296206
+                  },
+                  "totalNs": 8053394488,
+                  "peakRssBytes": 697987072,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 233281403,
+                    "validate": 572709693,
+                    "render": 7061006838,
+                    "inspect": 177572629
+                  },
+                  "totalNs": 8092718966,
+                  "peakRssBytes": 699166720,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 243097865,
+                    "validate": 583715190,
+                    "render": 7256064010,
+                    "inspect": 185927587
+                  },
+                  "totalNs": 8319333144,
+                  "peakRssBytes": 699568128,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-cli": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 749230226,
+                    "validate": 2285466182,
+                    "render": 2679596578,
+                    "inspect": 1172235
+                  },
+                  "totalNs": 5768226356,
+                  "peakRssBytes": 1359081472,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 707927307,
+                    "validate": 2800913517,
+                    "render": 2774262400,
+                    "inspect": 1364125
+                  },
+                  "totalNs": 6335650619,
+                  "peakRssBytes": 1361752064,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 707670827,
+                    "validate": 2828250700,
+                    "render": 2700042668,
+                    "inspect": 1310875
+                  },
+                  "totalNs": 6290575383,
+                  "peakRssBytes": 1350823936,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-sdk": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 597042158,
+                    "validate": 2746500948,
+                    "render": 1888422506,
+                    "inspect": 1003586
+                  },
+                  "totalNs": 5284851156,
+                  "peakRssBytes": 1184153600,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 589804086,
+                    "validate": 2680502715,
+                    "render": 1885936155,
+                    "inspect": 1023646
+                  },
+                  "totalNs": 5207522797,
+                  "peakRssBytes": 1185140736,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 605164107,
+                    "validate": 2677332117,
+                    "render": 1916275867,
+                    "inspect": 1066205
+                  },
+                  "totalNs": 5248959336,
+                  "peakRssBytes": 1189314560,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ],
+              "warm": [
+                {
+                  "phases": {
+                    "generate": 194999642,
+                    "validate": 908122238,
+                    "render": 1730028121,
+                    "inspect": 552698
+                  },
+                  "totalNs": 2834106888,
+                  "peakRssBytes": 1237110784,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 198053690,
+                    "validate": 875030906,
+                    "render": 1772257517,
+                    "inspect": 630018
+                  },
+                  "totalNs": 2846371650,
+                  "peakRssBytes": 1244577792,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 190589328,
+                    "validate": 844949064,
+                    "render": 1752157316,
+                    "inspect": 512707
+                  },
+                  "totalNs": 2788565115,
+                  "peakRssBytes": 1249800192,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 2,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 3,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 4,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 6,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 7,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 8,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 9,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 10,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 11,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 12,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 13,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 14,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 15,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 16,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 17,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 18,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 19,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 20,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 21,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 22,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 23,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 24,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 26,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 27,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 28,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 29,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 30,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 31,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 32,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 33,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 34,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 35,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 36,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 37,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 38,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 39,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 40,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 41,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 42,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 43,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 44,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 45,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 46,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 47,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 48,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 49,
+                        "width": 2000,
+                        "height": 1125
+                      },
+                      {
+                        "page": 50,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "revise-single-slide": {
+      "name": "Revise one slide",
+      "workloads": {
+        "brief": {
+          "name": "One-page brief",
+          "slideCount": 1,
+          "renderedPages": [
+            1
+          ],
+          "size": {
+            "width": 2000,
+            "height": 1125
+          },
+          "dpi": 150,
+          "groups": {
+            "anthropic-pptx-skill": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 46275680,
+                    "validate": 115626510,
+                    "render": 942114716,
+                    "inspect": 966466
+                  },
+                  "totalNs": 1155521235,
+                  "peakRssBytes": 345235456,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 42602184,
+                    "validate": 114726374,
+                    "render": 948537561,
+                    "inspect": 718647
+                  },
+                  "totalNs": 1155166537,
+                  "peakRssBytes": 341712896,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 44618336,
+                    "validate": 111264508,
+                    "render": 949393247,
+                    "inspect": 721987
+                  },
+                  "totalNs": 1155264056,
+                  "peakRssBytes": 341839872,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-cli": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 486957206,
+                    "validate": 1178758825,
+                    "render": 547576441,
+                    "inspect": 626897
+                  },
+                  "totalNs": 2268638986,
+                  "peakRssBytes": 632352768,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 486311638,
+                    "validate": 1060172677,
+                    "render": 571926396,
+                    "inspect": 704637
+                  },
+                  "totalNs": 2170867217,
+                  "peakRssBytes": 630374400,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 514466450,
+                    "validate": 1239836598,
+                    "render": 574101757,
+                    "inspect": 712687
+                  },
+                  "totalNs": 2381785537,
+                  "peakRssBytes": 631357440,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-sdk": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 376969024,
+                    "validate": 1177731490,
+                    "render": 71659891,
+                    "inspect": 639337
+                  },
+                  "totalNs": 1679640588,
+                  "peakRssBytes": 508362752,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 375573419,
+                    "validate": 1194216695,
+                    "render": 67096359,
+                    "inspect": 644328
+                  },
+                  "totalNs": 1689513939,
+                  "peakRssBytes": 502775808,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 373944405,
+                    "validate": 1166855882,
+                    "render": 66321532,
+                    "inspect": 616348
+                  },
+                  "totalNs": 1657959602,
+                  "peakRssBytes": 502837248,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ],
+              "warm": [
+                {
+                  "phases": {
+                    "generate": 20792489,
+                    "validate": 78209056,
+                    "render": 49671387,
+                    "inspect": 239379
+                  },
+                  "totalNs": 149448339,
+                  "peakRssBytes": 521740288,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 14145895,
+                    "validate": 58815681,
+                    "render": 52666835,
+                    "inspect": 198219
+                  },
+                  "totalNs": 126295249,
+                  "peakRssBytes": 547618816,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 9388084,
+                    "validate": 53269253,
+                    "render": 44496647,
+                    "inspect": 232509
+                  },
+                  "totalNs": 107856130,
+                  "peakRssBytes": 560058368,
+                  "artifacts": {
+                    "slideCount": 1,
+                    "pages": [
+                      {
+                        "page": 1,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "comprehensive": {
+          "name": "Ten-page operations review",
+          "slideCount": 10,
+          "renderedPages": [
+            5
+          ],
+          "size": {
+            "width": 2000,
+            "height": 1125
+          },
+          "dpi": 150,
+          "groups": {
+            "anthropic-pptx-skill": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 90993126,
+                    "validate": 210068013,
+                    "render": 1206976655,
+                    "inspect": 674828
+                  },
+                  "totalNs": 1560043873,
+                  "peakRssBytes": 386179072,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 95649618,
+                    "validate": 218616040,
+                    "render": 1208016281,
+                    "inspect": 700108
+                  },
+                  "totalNs": 1574902765,
+                  "peakRssBytes": 378613760,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 97956179,
+                    "validate": 211068679,
+                    "render": 1228836821,
+                    "inspect": 811337
+                  },
+                  "totalNs": 1591464381,
+                  "peakRssBytes": 377913344,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-cli": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 590373864,
+                    "validate": 1457655171,
+                    "render": 576518798,
+                    "inspect": 611797
+                  },
+                  "totalNs": 2680599515,
+                  "peakRssBytes": 671698944,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 533653114,
+                    "validate": 1515013348,
+                    "render": 629571331,
+                    "inspect": 914267
+                  },
+                  "totalNs": 2728404958,
+                  "peakRssBytes": 670564352,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 549277913,
+                    "validate": 1528948074,
+                    "render": 577952792,
+                    "inspect": 648537
+                  },
+                  "totalNs": 2711891783,
+                  "peakRssBytes": 688496640,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-sdk": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 401318059,
+                    "validate": 1283885856,
+                    "render": 72501949,
+                    "inspect": 657957
+                  },
+                  "totalNs": 1810447739,
+                  "peakRssBytes": 539803648,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 425154197,
+                    "validate": 1320082166,
+                    "render": 65321856,
+                    "inspect": 569357
+                  },
+                  "totalNs": 1859597857,
+                  "peakRssBytes": 538329088,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 419116750,
+                    "validate": 1493788890,
+                    "render": 70559276,
+                    "inspect": 648898
+                  },
+                  "totalNs": 2034476228,
+                  "peakRssBytes": 541634560,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ],
+              "warm": [
+                {
+                  "phases": {
+                    "generate": 56441831,
+                    "validate": 254495870,
+                    "render": 50775933,
+                    "inspect": 255049
+                  },
+                  "totalNs": 362412300,
+                  "peakRssBytes": 543256576,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 54602688,
+                    "validate": 230680633,
+                    "render": 49743687,
+                    "inspect": 181670
+                  },
+                  "totalNs": 335711794,
+                  "peakRssBytes": 549072896,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 50602774,
+                    "validate": 213717188,
+                    "render": 50613224,
+                    "inspect": 209669
+                  },
+                  "totalNs": 315694872,
+                  "peakRssBytes": 552480768,
+                  "artifacts": {
+                    "slideCount": 10,
+                    "pages": [
+                      {
+                        "page": 5,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "long": {
+          "name": "Fifty-page data report",
+          "slideCount": 50,
+          "renderedPages": [
+            25
+          ],
+          "size": {
+            "width": 2000,
+            "height": 1125
+          },
+          "dpi": 150,
+          "groups": {
+            "anthropic-pptx-skill": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 246446682,
+                    "validate": 587919033,
+                    "render": 2090842398,
+                    "inspect": 754077
+                  },
+                  "totalNs": 2979645801,
+                  "peakRssBytes": 699035648,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 234390388,
+                    "validate": 573751179,
+                    "render": 2122798523,
+                    "inspect": 893137
+                  },
+                  "totalNs": 2983861005,
+                  "peakRssBytes": 698241024,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 249475970,
+                    "validate": 571091759,
+                    "render": 2042333107,
+                    "inspect": 750887
+                  },
+                  "totalNs": 2915379841,
+                  "peakRssBytes": 698966016,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-cli": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 700319976,
+                    "validate": 2663004643,
+                    "render": 688240963,
+                    "inspect": 591698
+                  },
+                  "totalNs": 4098309820,
+                  "peakRssBytes": 769138688,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 697855846,
+                    "validate": 2657544954,
+                    "render": 699328700,
+                    "inspect": 686648
+                  },
+                  "totalNs": 4105589243,
+                  "peakRssBytes": 776540160,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 708612804,
+                    "validate": 2927995942,
+                    "render": 760511102,
+                    "inspect": 847707
+                  },
+                  "totalNs": 4450098163,
+                  "peakRssBytes": 787103744,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "pptxdk-sdk": {
+              "cold": [
+                {
+                  "phases": {
+                    "generate": 645132221,
+                    "validate": 3184528464,
+                    "render": 70489286,
+                    "inspect": 786807
+                  },
+                  "totalNs": 3954877779,
+                  "peakRssBytes": 600297472,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 766987927,
+                    "validate": 3156274474,
+                    "render": 67028729,
+                    "inspect": 714437
+                  },
+                  "totalNs": 4046084053,
+                  "peakRssBytes": 626278400,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 627278680,
+                    "validate": 2889688431,
+                    "render": 66679281,
+                    "inspect": 722927
+                  },
+                  "totalNs": 3638061871,
+                  "peakRssBytes": 618971136,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ],
+              "warm": [
+                {
+                  "phases": {
+                    "generate": 233408612,
+                    "validate": 1008784277,
+                    "render": 54471148,
+                    "inspect": 262619
+                  },
+                  "totalNs": 1297447234,
+                  "peakRssBytes": 679256064,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 212631113,
+                    "validate": 998403837,
+                    "render": 49605727,
+                    "inspect": 247429
+                  },
+                  "totalNs": 1261390264,
+                  "peakRssBytes": 691433472,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                },
+                {
+                  "phases": {
+                    "generate": 194059795,
+                    "validate": 898895634,
+                    "render": 51102872,
+                    "inspect": 254019
+                  },
+                  "totalNs": 1144908987,
+                  "peakRssBytes": 698998784,
+                  "artifacts": {
+                    "slideCount": 50,
+                    "pages": [
+                      {
+                        "page": 25,
+                        "width": 2000,
+                        "height": 1125
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

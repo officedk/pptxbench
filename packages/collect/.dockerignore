@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!docker/
+!docker/**
+!vendor/
+!vendor/pptx/
+!vendor/pptx/**

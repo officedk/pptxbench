@@ -1,4 +1,28 @@
+import { EngineHostError } from "./error.ts";
 import type { ExportedSlide, SlideExportOptions } from "./index.ts";
+
+export const pdfRasterizerDescription = "MuPDF.js 1.28.6 to sRGB PNG";
+
+export function validateSlideExportOptions({
+  width,
+  height,
+  pages,
+}: SlideExportOptions): void {
+  if (
+    ![width, height].every(
+      (value) => Number.isSafeInteger(value) && value > 0,
+    ) ||
+    (pages &&
+      (!pages.length ||
+        new Set(pages).size !== pages.length ||
+        !pages.every((page) => Number.isSafeInteger(page) && page > 0)))
+  ) {
+    throw new EngineHostError(
+      "invalid-export",
+      "Specify positive integer dimensions and distinct one-based pages.",
+    );
+  }
+}
 
 /** Rasterize selected one-based pages of a vector PDF onto exact-size sRGB PNG canvases. */
 export async function rasterizePdf(
