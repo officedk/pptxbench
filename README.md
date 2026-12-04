@@ -4,7 +4,7 @@ Reproducible benchmarks for PPTX rendering, editable round trips, and agent work
 
 | Benchmark | Measured result | Offline report |
 | --- | --- | --- |
-| Render consistency | Across 42 slides, perceptual page distance from PowerPoint averaged **0.03174** for WPS, **0.04300** for LibreOffice, and **0.04535** for pptxdk. | [Render consistency](dist/reports/render-consistency/README.md) |
+| Render consistency | Across 42 slides, perceptual page distance from PowerPoint averaged **0.03173** for WPS, **0.04300** for LibreOffice, and **0.04535** for pptxdk. | [Render consistency](dist/reports/render-consistency/README.md) |
 | Round-trip fidelity | Across 39 slides rendered in PowerPoint, page distance from the originals averaged **0.00082** for pptxdk (PPTX → React TSX → PPTX), **0.01513** for WPS, and **0.02364** for LibreOffice. | [Round-trip fidelity](dist/reports/roundtrip-fidelity/README.md) |
 | Workflow performance | For creating and checking 50 slides, median elapsed time and median peak RSS were **9.05 s / 665 MiB** for the Anthropic PPTX Skill (cold), **4.66 s / 893 MiB** for the pptxdk CLI (cold), and **3.36 s / 890 MiB** cold or **2.59 s / 975 MiB** warm for the pptxdk SDK. | [Workflow performance](dist/reports/workflow-perf/README.md) |
 
