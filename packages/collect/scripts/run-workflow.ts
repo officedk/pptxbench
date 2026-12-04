@@ -5,7 +5,7 @@ import { cpus, release, totalmem } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 
-import { collectWorkflow } from "../src/index.ts";
+import { collectWorkflow } from "../src/workflow.ts";
 import { measure, rssIntervalMs } from "./measure.ts";
 import { createProject, fontDirectory, image } from "./project.ts";
 
