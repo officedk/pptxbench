@@ -362,6 +362,9 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.94.0
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@24.0.15)
       tsrs:
         specifier: 'catalog:'
         version: 7.1.0-beta.tsrs4

@@ -1,13 +1,12 @@
-import { writeFile } from "node:fs/promises";
-import path from "node:path";
+import { readFile } from "node:fs/promises";
 
-import {
-  matchParagraphs,
-  probeOoxml,
-  publishOutput,
-  readInputTree,
-} from "@pptxbench/core";
+import { publishOutput, readInputTree } from "@pptxbench/core";
 
+import { retainInputFile } from "./input.ts";
+import { writeSample } from "./sample.ts";
+import { writeSuite } from "./suite.ts";
+
+/** Score one sample and atomically publish the offline report and comparison images. */
 export async function compare(
   inputDirectory: string,
   outputDirectory: string,
@@ -16,32 +15,32 @@ export async function compare(
     inputDirectory,
     outputDirectory,
     async (staging, source) => {
-      const { files, inputSha256 } = await readInputTree(source);
-      const manifest = JSON.parse(files.get("case.json")!.toString("utf8")) as {
-        groups: Record<string, unknown>;
-      };
-      const { paragraphs, ...original } = await probeOoxml(
-        files.get("source.pptx")!,
-      );
-      const groups = [];
-      for (const id of Object.keys(manifest.groups)) {
-        const { paragraphs: candidate, ...archive } = await probeOoxml(
-          files.get(`candidates/${id}/rebuilt.pptx`)!,
-        );
-        groups.push({
-          id,
-          archive,
-          paragraphMatch:
-            paragraphs && candidate
-              ? matchParagraphs(paragraphs, candidate)
-              : null,
-        });
-      }
-      await writeFile(
-        path.join(staging, "report.json"),
-        JSON.stringify({ inputSha256, source: original, groups }, null, 2) +
-          "\n",
+      await writeSample(
+        staging,
+        await readInputTree(source, retainInputFile),
+        await benchmarkVersion(),
       );
     },
   );
+}
+
+/** Score a suite of immediate sample directories and publish per-sample and aggregate reports. */
+export async function compareSuite(
+  inputDirectory: string,
+  outputDirectory: string,
+): Promise<void> {
+  await publishOutput(
+    inputDirectory,
+    outputDirectory,
+    async (staging, source) => {
+      await writeSuite(source, staging, await benchmarkVersion());
+    },
+  );
+}
+
+async function benchmarkVersion(): Promise<string> {
+  const { version } = JSON.parse(
+    await readFile(new URL("../package.json", import.meta.url), "utf8"),
+  ) as { version: string };
+  return version;
 }
