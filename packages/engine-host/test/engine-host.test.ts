@@ -411,3 +411,48 @@ for (let index = 0; index < args.length; index++) {
   assert.ok(args.includes("/example/test-key"));
   assert.ok(args.includes("example.test"));
 });
+
+void test("deploy explicitly sends both Windows task configurations and daemon assets", async (context) => {
+  const folder = await mkdtemp(join(tmpdir(), "engine-host-deploy-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const executable = join(folder, "ssh");
+  const upload = join(folder, "upload.json");
+  await writeFile(
+    executable,
+    `#!/usr/bin/env node
+const { readFileSync, writeFileSync } = require("node:fs");
+const payload = JSON.parse(readFileSync(0, "utf8"));
+writeFileSync(${JSON.stringify(upload)}, JSON.stringify({ args: process.argv.slice(2), payload }));
+process.stdout.write('{"engines":["powerpoint","wps"]}\\n');
+`,
+    { mode: 0o700 },
+  );
+  const index = import.meta.resolve("@pptxbench/engine-host");
+  const cli = fileURLToPath(
+    new URL(index.endsWith(".ts") ? "cli.ts" : "cli.js", index),
+  );
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [
+      ...process.execArgv,
+      "--disable-warning=ExperimentalWarning",
+      cli,
+      "deploy",
+      "--endpoint",
+      "ssh://account@example.test",
+      "--powerpoint-port",
+      "52023",
+      "--wps-port",
+      "52024",
+    ],
+    { env: { ...process.env, PATH: `${folder}:${process.env.PATH ?? ""}` } },
+  );
+  assert.deepEqual(JSON.parse(stdout), { engines: ["powerpoint", "wps"] });
+  const { args, payload } = JSON.parse(await readFile(upload, "utf8"));
+  assert.ok(args.includes("powershell.exe"));
+  assert.equal(payload.powerpointPort, 52023);
+  assert.equal(payload.wpsPort, 52024);
+  assert.ok(
+    Buffer.from(String(payload.assets["daemon.ps1"]), "base64").length > 0,
+  );
+});

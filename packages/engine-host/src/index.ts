@@ -5,6 +5,7 @@ import { EngineHostError } from "./error.ts";
 import { rasterizePdf } from "./rasterize.ts";
 import { SshTunnel, connection } from "./ssh.ts";
 
+export { deployEngineHost } from "./deploy.ts";
 export { EngineHostError } from "./error.ts";
 
 export { rasterizePdf } from "./rasterize.ts";
