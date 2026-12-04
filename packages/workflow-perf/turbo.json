@@ -35,13 +35,13 @@
     },
     "test": {
       "dependsOn": [],
-      "inputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "cases/**"],
       "outputs": [],
       "tags": ["quality:light"]
     },
     "test:dist": {
       "dependsOn": ["build"],
-      "inputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "cases/**"],
       "outputs": [],
       "tags": ["quality:heavy"]
     },
