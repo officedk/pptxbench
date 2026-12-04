@@ -63,7 +63,7 @@ async function verifyIdentical(work: string, dest: string, target: string) {
 export async function publishOutput(
   inputDirectory: string,
   outputDirectory: string,
-  write: (staging: string) => Promise<void>,
+  write: (staging: string, source: string) => Promise<void>,
 ): Promise<void> {
   const source = await realpath(inputDirectory);
   const dest = path.resolve(outputDirectory);
@@ -74,7 +74,7 @@ export async function publishOutput(
   await mkdir(parent, { recursive: true });
   const work = await mkdtemp(path.join(parent, ".pptxbench-"));
   try {
-    await write(work);
+    await write(work, source);
     // Windows cannot rename over an empty directory. rmdir is atomic and can
     // only remove an empty destination, even if another publisher races us.
     try {

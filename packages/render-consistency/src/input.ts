@@ -7,6 +7,7 @@ import {
   sizeSchema,
   type CapabilityTag,
   type Capture,
+  type InputTree,
 } from "@pptxbench/core";
 import { z } from "zod";
 
@@ -52,15 +53,23 @@ export type Input = {
   groups: InputGroup[];
 };
 
+export function retainInputFile(name: string): boolean {
+  return (
+    name === "source.pptx" ||
+    name === "case.json" ||
+    (name.startsWith("renders/") && name.endsWith(".png"))
+  );
+}
+
 /** Read every file once. The digest and the decoded captures refer to the same bytes. */
 export async function readInput(root: string): Promise<Input> {
-  const { files, inputSha256 } = await readInputTree(
-    root,
-    (name) =>
-      name === "source.pptx" ||
-      name === "case.json" ||
-      (name.startsWith("renders/") && name.endsWith(".png")),
-  );
+  return parseInputTree(await readInputTree(root, retainInputFile));
+}
+
+export async function parseInputTree({
+  files,
+  inputSha256,
+}: InputTree): Promise<Input> {
   if (!files.get("source.pptx")?.length)
     throw new Error("Expected a nonempty source.pptx");
   const manifestBytes = files.get("case.json");
