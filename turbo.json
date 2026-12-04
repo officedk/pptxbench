@@ -51,6 +51,7 @@
     "//#verule": {
       "dependsOn": [
         "@pptxbench/render-consistency#build",
+        "@pptxbench/roundtrip-fidelity#build",
         "@pptxbench/workflow-perf#build"
       ],
       "outputs": [],

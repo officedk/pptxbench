@@ -27,13 +27,16 @@
     "mdast-util-gfm-strikethrough": "^2.0.1",
     "mdast-util-gfm-table": "^2.0.1",
     "mdast-util-to-markdown": "^2.2.5",
+    "saxes": "^6.0.0",
     "sharp": "^0.35.6",
+    "yauzl": "^3.4.0",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@pptxbench/tooling-config": "workspace:*",
     "@types/mdast": "^4.0.4",
     "@types/node": "catalog:node-24",
+    "@types/yauzl": "^2.10.3",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tsrs": "catalog:",
