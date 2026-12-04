@@ -4,9 +4,12 @@ function Get-ComApplication {
     $running = @(Get-Process -Name $info.ProcessName -ErrorAction SilentlyContinue |
         Where-Object { $_.SessionId -eq $script:sessionId })
     $script:ownsApp = -not $running.Count
-    $script:app = New-Object -ComObject PowerPoint.Application
+    $script:app = [Desktop]::CreatePresentationApplication($info.ClassId, [Environment]::Is64BitProcess)
     try { $script:app.AutomationSecurity = 3 } catch { }
     try { $script:app.DisplayAlerts = 1 } catch { }
+    if ($null -eq $script:app.Presentations) {
+        $script:app.Visible = -1
+    }
     return ,$script:app
 }
 
@@ -90,17 +93,29 @@ function Get-DocumentWindow($Session) {
 }
 
 function Save-WindowFrame([IntPtr]$Window, [string]$Path) {
-    if (-not [Desktop]::Focus($Window)) { Fail 'window-unavailable' 'The presentation window could not become foreground.' }
-    Start-Sleep -Milliseconds 120
-    $bounds = [Drawing.Rectangle]::Intersect([Desktop]::Bounds($Window), [Windows.Forms.SystemInformation]::VirtualScreen)
-    if ($bounds.Width -lt 1 -or $bounds.Height -lt 1) { Fail 'window-unavailable' 'The presentation window is outside the desktop.' }
-    $bitmap = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+    if ($Window -eq [IntPtr]::Zero -or -not [Desktop]::Visible($Window)) {
+        Fail 'window-unavailable' 'The presentation window is not visible.'
+    }
+    [void][Desktop]::Focus($Window)
+    $raised = $false
     try {
-        $graphics = [Drawing.Graphics]::FromImage($bitmap)
-        try { $graphics.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size) }
-        finally { $graphics.Dispose() }
-        $bitmap.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
-    } finally { $bitmap.Dispose() }
+        if (-not [Desktop]::IsTopmost($Window)) {
+            $raised = [Desktop]::SetTopmost($Window, $true)
+            if (-not $raised) { Fail 'window-unavailable' 'The presentation window could not be raised for capture.' }
+        }
+        Start-Sleep -Milliseconds 120
+        $bounds = [Drawing.Rectangle]::Intersect([Desktop]::Bounds($Window), [Windows.Forms.SystemInformation]::VirtualScreen)
+        if ($bounds.Width -lt 1 -or $bounds.Height -lt 1) { Fail 'window-unavailable' 'The presentation window is outside the desktop.' }
+        $bitmap = [Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+        try {
+            $graphics = [Drawing.Graphics]::FromImage($bitmap)
+            try { $graphics.CopyFromScreen($bounds.Location, [Drawing.Point]::Empty, $bounds.Size) }
+            finally { $graphics.Dispose() }
+            $bitmap.Save($Path, [Drawing.Imaging.ImageFormat]::Png)
+        } finally { $bitmap.Dispose() }
+    } finally {
+        if ($raised) { [void][Desktop]::SetTopmost($Window, $false) }
+    }
 }
 
 function Save-EditorFrame($Session, [string]$Path) {
@@ -124,8 +139,7 @@ function Save-EditorFrame($Session, [string]$Path) {
 }
 
 function Save-SlideshowFrames($Session, $Steps, [string]$Folder) {
-    $editor = Get-DocumentWindow $Session
-    if (-not [Desktop]::Focus($editor)) { Fail 'window-unavailable' 'The presentation could not become foreground.' }
+    $null = Get-DocumentWindow $Session
     $settings = $Session.Presentation.SlideShowSettings
     $oldShowType = $settings.ShowType
     $oldAdvance = $settings.AdvanceMode
@@ -135,7 +149,7 @@ function Save-SlideshowFrames($Session, $Steps, [string]$Folder) {
         $settings.AdvanceMode = 1
         $show = $settings.Run()
         $view = $show.View
-        $window = [IntPtr][long]$show.HWND
+        $window = [Desktop]::RootWindow([IntPtr][long]$show.HWND)
         $frame = 0
         foreach ($step in $Steps) {
             switch -CaseSensitive ($step.action) {
