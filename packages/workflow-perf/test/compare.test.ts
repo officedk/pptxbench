@@ -13,7 +13,15 @@ void test("scores each track, workload and startup mode using only its formal ru
   t.after(() => rm(root, { recursive: true, force: true }));
   const input = path.join(root, "input");
   const output = path.join(root, "output");
-  await writeInput(input, workflow());
+  const manifest = workflow();
+  for (const track of Object.values(manifest.tracks)) {
+    for (const workload of Object.values(track.workloads)) {
+      for (const samples of Object.values(workload.groups["pptxdk-sdk"]!)) {
+        for (const sample of samples) sample.phases.validate = 0;
+      }
+    }
+  }
+  await writeInput(input, manifest);
 
   const report = await compare(input, output);
   const results = report.tracks["create-and-qa"]!.workloads.long!.results;
@@ -47,7 +55,7 @@ void test("scores each track, workload and startup mode using only its formal ru
   assert.deepEqual(warm!.peakRssBytes, { p50: 11_500_000, max: 14_000_000 });
   assert.deepEqual(warm!.phases, {
     generate: { p50: 10_000_000, p95: 18_800_000, mad: 4_000_000, share: 0.2 },
-    validate: { p50: 12_500_000, p95: 23_500_000, mad: 5_000_000, share: 0.25 },
+    validate: { p50: 0, p95: 0, mad: 0, share: 0 },
     render: { p50: 15_000_000, p95: 28_200_000, mad: 6_000_000, share: 0.3 },
     inspect: { p50: 2_500_000, p95: 4_700_000, mad: 1_000_000, share: 0.05 },
   });
@@ -64,6 +72,16 @@ void test("scores each track, workload and startup mode using only its formal ru
     JSON.parse(await readFile(path.join(output, "report.json"), "utf8")),
     report,
   );
+  const markdown = await readFile(path.join(output, "README.md"), "utf8");
+  assert.match(
+    markdown,
+    /\| warm\s+\| validate\s+\| 0\.00\s+\| 0\.00\s+\| 0\.00\s+\| 0\.0%\s+\|/u,
+  );
+  const svg = await readFile(
+    path.join(output, "charts", "track-1-workload-2.svg"),
+    "utf8",
+  );
+  assert.match(svg, /Validate[\s\S]*0\.00 ms \(0\.0%\)/u);
 });
 
 void test("rejects incomplete plans and damaged samples before publishing a report", async (t) => {
@@ -93,6 +111,12 @@ void test("rejects incomplete plans and damaged samples before publishing a repo
         run.phases = { ...original.phases, render: 0 };
       },
       /phases.*render/su,
+    ],
+    [
+      () => {
+        run.phases = { ...original.phases, validate: -1 };
+      },
+      /phases.*validate/su,
     ],
     [
       () => {

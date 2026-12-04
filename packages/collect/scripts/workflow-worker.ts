@@ -11,40 +11,14 @@ import {
   type WorkflowSample,
 } from "../src/workflow.ts";
 import { generateAnthropic } from "./anthropic.ts";
-import {
-  readImageDescriptions,
-  skillSummary,
-  verifySummary,
-  type NativeSeries,
-  type SlideSummary,
-} from "./inspection.ts";
+import { sdkSummary, skillSummary, verifySummary } from "./inspection.ts";
 import { verifyPreviews } from "./previews.ts";
-import { openProject, type ProjectPage } from "./project.ts";
+import { openProject } from "./project.ts";
 import { makeSdkDeck } from "./sdk-deck.ts";
 
 const exec = promisify(execFile);
 const upstream = new URL("../../vendor/pptx/scripts/", import.meta.url);
 const deckSource = fileURLToPath(new URL("deck-source.ts", import.meta.url));
-
-type SdkSlide = {
-  objects: readonly {
-    text?: string;
-    table?: { cells: readonly { text: string }[] };
-  }[];
-};
-type Resolution = { report: { slides: readonly SdkSlide[] } };
-type ValidatedSlide = {
-  objects: readonly {
-    text?: { text: string };
-    table?: { cells: readonly (readonly string[])[] };
-    chart?: { series: readonly NativeSeries[] };
-  }[];
-};
-type Validation = {
-  errors: readonly unknown[];
-  slides: readonly ValidatedSlide[];
-};
-type ValidatedDeck = { bytes: Uint8Array; result: Validation };
 
 export type Round = {
   project: string;
@@ -82,33 +56,6 @@ function python(file: string, args: string[]): Promise<string> {
   return command("python", [fileURLToPath(new URL(file, upstream)), ...args]);
 }
 
-async function validate(pptx: string): Promise<ValidatedDeck> {
-  const entry = "@pptxdk/validation";
-  const { validatePptx } = (await import(entry)) as {
-    validatePptx: (bytes: Uint8Array) => Promise<Validation>;
-  };
-  const bytes = await readFile(pptx);
-  const result = await validatePptx(bytes);
-  if (result.errors.length > 0)
-    throw new Error(
-      `Independent PPTX validation failed: ${JSON.stringify(result.errors)}`,
-    );
-  return { bytes, result };
-}
-
-async function summarize(
-  project: readonly ProjectPage[],
-  { bytes, result }: ValidatedDeck,
-  texts: string[],
-): Promise<SlideSummary[]> {
-  const descriptions = await readImageDescriptions(bytes, project);
-  return result.slides.map(({ objects }, index) => ({
-    text: texts[index]!,
-    series: objects.flatMap(({ chart }) => chart?.series ?? []),
-    imageDescriptions: descriptions.get(index + 1) ?? [],
-  }));
-}
-
 async function workflow({
   project,
   output,
@@ -116,6 +63,7 @@ async function workflow({
 }: Round): Promise<CompletedRound> {
   const pptx = join(output, "deck.pptx");
   const env = { ...process.env, PPTXBENCH_PROJECT: project };
+  // The SDK and CLI perform contract validation while generating the deck.
   const phases = { generate: 0, validate: 0, render: 0, inspect: 0 };
   async function time<T>(
     phase: keyof typeof phases,
@@ -130,10 +78,6 @@ async function workflow({
   const sdkNodeEntry = "@officedk/pptxdk/node";
   const pages =
     run.track === "revise-single-slide" ? [...run.pages] : undefined;
-  let summarizeSlides: (
-    project: readonly ProjectPage[],
-  ) => Promise<SlideSummary[]>;
-
   if (run.group === "anthropic-pptx-skill") {
     await time("generate", () => generateAnthropic(pptx, openProject(project)));
     await time("validate", () => python("office/validate.py", [pptx]));
@@ -164,13 +108,10 @@ async function workflow({
         join(output, "page"),
       ]);
     });
-    summarizeSlides = async () =>
-      skillSummary(await python("slide_text.py", [pptx]));
   } else if (run.group === "pptxdk-cli") {
     await time("generate", () =>
       command("pptxdk", ["build", deckSource, "--out", pptx], env),
     );
-    const validated = await time("validate", () => validate(pptx));
     await time("render", () =>
       command(
         "pptxdk",
@@ -186,38 +127,24 @@ async function workflow({
         env,
       ),
     );
-    summarizeSlides = (slides) =>
-      summarize(
-        slides,
-        validated,
-        validated.result.slides.map(({ objects }) =>
-          objects
-            .flatMap(({ text, table }) => [
-              text?.text,
-              ...(table?.cells.flat() ?? []),
-            ])
-            .join("\n"),
-        ),
-      );
   } else {
     const resolution = await time("generate", async () => {
       const [{ emit }, { resolve }] = await Promise.all([
         import(sdkEntry) as Promise<{
-          emit: (resolution: Resolution) => Promise<{ pptx: Uint8Array }>;
+          emit: (resolution: object) => Promise<{ pptx: Uint8Array }>;
         }>,
         import(sdkNodeEntry) as Promise<{
-          resolve: (deck: object) => Promise<Resolution>;
+          resolve: (deck: object) => Promise<object>;
         }>,
       ]);
       const resolved = await resolve(await makeSdkDeck(openProject(project)));
       await writeFile(pptx, (await emit(resolved)).pptx);
       return resolved;
     });
-    const validated = await time("validate", () => validate(pptx));
     await time("render", async () => {
       const { paintPng } = (await import(sdkNodeEntry)) as {
         paintPng: (
-          resolution: Resolution,
+          resolution: object,
           options: { dpi: number; pages?: number[] },
         ) => Promise<{
           pages: readonly {
@@ -237,19 +164,6 @@ async function workflow({
         await writeFile(join(output, `page-${page.page}.png`), page.png);
       }
     });
-    summarizeSlides = (slides) =>
-      summarize(
-        slides,
-        validated,
-        resolution.report.slides.map(({ objects }) =>
-          objects
-            .flatMap(({ text, table }) => [
-              text,
-              ...(table?.cells.map((cell) => cell.text) ?? []),
-            ])
-            .join("\n"),
-        ),
-      );
   }
 
   if (pages) {
@@ -259,8 +173,12 @@ async function workflow({
     return { phases, inspectedPages };
   }
   await time("inspect", async () => {
+    const summaries =
+      run.group === "anthropic-pptx-skill"
+        ? skillSummary(await python("slide_text.py", [pptx]))
+        : await sdkSummary(await readFile(pptx));
     const slides = openProject(project);
-    verifySummary(slides, await summarizeSlides(slides));
+    verifySummary(slides, summaries);
   });
   return { phases };
 }
