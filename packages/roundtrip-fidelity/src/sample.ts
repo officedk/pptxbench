@@ -5,7 +5,9 @@ import {
   createFrameComparator,
   decodePng,
   drawComparison,
+  matchFontSelections,
   matchParagraphs,
+  matchShapeGeometry,
   probeOoxml,
   pageMetric,
   type Capture,
@@ -28,7 +30,8 @@ export async function writeSample(
 ): Promise<SampleReport> {
   const { files, source, inputSha256, manifest, pages } = readSample(tree);
   const { referenceEngine, size } = manifest;
-  const { paragraphs, ...archive } = await probeOoxml(source);
+  const { integrity, structure, paragraphs, slideDetails } =
+    await probeOoxml(source);
   const report: SampleReport = {
     benchmarkVersion,
     sample: manifest.case,
@@ -42,7 +45,7 @@ export async function writeSample(
       note: referenceEngine.note,
       renders: [],
     },
-    source: archive,
+    source: { integrity, structure },
     groups: [],
   };
 
@@ -90,6 +93,14 @@ export async function writeSample(
       paragraphMatch:
         paragraphs && inspection?.paragraphs
           ? matchParagraphs(paragraphs, inspection.paragraphs)
+          : null,
+      fontMatch:
+        slideDetails && inspection?.slideDetails
+          ? matchFontSelections(slideDetails, inspection.slideDetails)
+          : null,
+      shapeGeometry:
+        slideDetails && inspection?.slideDetails
+          ? matchShapeGeometry(slideDetails, inspection.slideDetails)
           : null,
       renders: [],
       comparison: { ...averagePages([], pages.length), pages: [] },

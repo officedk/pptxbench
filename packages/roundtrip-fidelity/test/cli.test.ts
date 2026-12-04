@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 
 import sharp from "sharp";
 
-import { manifest, put, zipParts } from "./fixture.ts";
+import { fixtureParts, manifest, put, zipParts } from "./fixture.ts";
 
 const entry = import.meta.resolve("@pptxbench/roundtrip-fidelity");
 const source = entry.endsWith(".ts");
@@ -66,7 +66,16 @@ void test("publishes a suite with page-weighted distances and complete-archive r
     for (const page of [1, 2])
       await put(dir, `renders/source/${page}.png`, white);
   }
-  await put(first, "candidates/optional/rebuilt.pptx", original);
+  const partial = fixtureParts();
+  partial["pkg/deck.xml"] = partial["pkg/deck.xml"]!.replace(
+    "Fixture Latin",
+    "Different Latin",
+  );
+  partial["pkg/slides/a.xml"] = partial["pkg/slides/a.xml"]!.replace(
+    '<d:off x="0" y="0"/>',
+    '<d:off x="25400" y="0"/>',
+  );
+  await put(first, "candidates/optional/rebuilt.pptx", zipParts(partial));
   await put(first, "renders/copy/1.png", black);
   for (const page of [1, 2])
     await put(second, `renders/copy/${page}.png`, white);
@@ -94,6 +103,22 @@ void test("publishes a suite with page-weighted distances and complete-archive r
   assert.equal(copy.comparison.distance, 1 / 3);
   assert.deepEqual(copy.comparison.coverage, { compared: 3, selected: 4 });
   assert.equal(copy.structure.tables, 2);
+  assert.equal(report.source.structure.fontSelections, 8);
+  assert.equal(report.source.structure.locatedShapes, 4);
+  assert.deepEqual(copy.fontMatch, { matched: 8, original: 8, rate: 1 });
+  assert.deepEqual(copy.shapeGeometry, {
+    withinTolerance: 4,
+    original: 4,
+    rate: 1,
+    maxDeviationPt: 0,
+  });
+  assert.deepEqual(optional.fontMatch, { matched: 0, original: 8, rate: 0 });
+  assert.deepEqual(optional.shapeGeometry, {
+    withinTolerance: 1,
+    original: 4,
+    rate: 0.25,
+    maxDeviationPt: 2,
+  });
   assert.deepEqual(copy.paragraphMatch, { matched: 6, original: 6, rate: 1 });
   assert.deepEqual(optional.archives, {
     selected: 2,
@@ -113,6 +138,12 @@ void test("publishes a suite with page-weighted distances and complete-archive r
   const markdown = await readFile(path.join(output, "README.md"), "utf8");
   assert.match(markdown, /\[A\]\(samples\/1\/README\.md\)/u);
   assert.match(markdown, /1\/2 \(50\.0%\)/u);
+  assert.match(
+    markdown,
+    /Exact script font family matches[^\n]*0\/8 \(0\.0%\)/u,
+  );
+  assert.match(markdown, /Shape boxes within 1 pt[^\n]*1\/4 \(25\.0%\)/u);
+  assert.match(markdown, /Maximum shape box deviation[^\n]*2\.0000 pt/u);
   assert.match(markdown, /0\.3333\s*\|\s*3\/4/u);
   assert.ok(
     (

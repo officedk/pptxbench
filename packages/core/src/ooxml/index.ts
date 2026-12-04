@@ -1,5 +1,7 @@
 import type { Entry, ZipFile } from "yauzl";
 
+import { createFontProbe, type FontSelection } from "./fonts.ts";
+import { measureShapeGeometry, pageCoordinates } from "./geometry.ts";
 import {
   contentTypesPart,
   hasRelationshipType,
@@ -12,6 +14,12 @@ import {
   type MissingTarget,
   type Relation,
 } from "./opc.ts";
+import {
+  child,
+  createPlaceholderResolver,
+  shapeTree,
+  slideShapeTree,
+} from "./shapes.ts";
 import {
   emptyOoxmlStructure,
   measureSlide,
@@ -26,6 +34,11 @@ const slidePrefix =
 const chartContentType =
   "application/vnd.openxmlformats-officedocument.drawingml.chart+xml";
 
+type SlideDetails = {
+  fonts: FontSelection[];
+  shapes: ReturnType<typeof measureShapeGeometry>["geometry"][];
+};
+
 export type OoxmlProbe = {
   integrity: {
     zip: boolean;
@@ -38,6 +51,7 @@ export type OoxmlProbe = {
   };
   structure: OoxmlStructure | null;
   paragraphs: string[] | null;
+  slideDetails: (SlideDetails | null)[] | null;
 };
 
 /** Inspect a PPTX in memory. Damaged archives yield integrity diagnostics;
@@ -76,7 +90,7 @@ export async function probeOoxml(bytes: Uint8Array): Promise<OoxmlProbe> {
     integrity.zip = true;
   } catch (error) {
     integrity.zipError = error instanceof Error ? error.message : String(error);
-    return { integrity, structure: null, paragraphs: null };
+    return { integrity, structure: null, paragraphs: null, slideDetails: null };
   }
 
   const invalidParts = new Set<string>();
@@ -135,6 +149,8 @@ export async function probeOoxml(bytes: Uint8Array): Promise<OoxmlProbe> {
     );
   const presentationPart = presentation[0]?.part;
 
+  const parsedXml = new Map<string, Promise<Xml>>();
+
   async function xmlPart(
     key: string,
     uri: string,
@@ -143,7 +159,12 @@ export async function probeOoxml(bytes: Uint8Array): Promise<OoxmlProbe> {
     try {
       const entry = entries.get(key);
       if (!entry) throw new Error("Missing XML part");
-      const root = parseXml(await readZipEntry(zip, entry, true));
+      let parsed = parsedXml.get(key);
+      if (!parsed) {
+        parsed = readZipEntry(zip, entry, true).then(parseXml);
+        parsedXml.set(key, parsed);
+      }
+      const root = await parsed;
       if (!is(root, uri, local)) throw new Error("Unexpected XML root");
       return root;
     } catch {
@@ -155,15 +176,35 @@ export async function probeOoxml(bytes: Uint8Array): Promise<OoxmlProbe> {
     presentationPart && (await xmlPart(presentationPart, ns.p, "presentation"));
   if (!root || !types) {
     integrity.invalidParts = Array.from(invalidParts).sort();
-    return { integrity, structure: null, paragraphs: null };
+    return { integrity, structure: null, paragraphs: null, slideDetails: null };
+  }
+
+  async function relatedXml(
+    part: string | undefined,
+    relationType: string,
+    uri: string,
+    local: string,
+  ) {
+    const key =
+      part &&
+      Array.from(relations.get(part)?.values() ?? []).find(
+        (relation) =>
+          relation.part && hasRelationshipType(relation, relationType),
+      )?.part;
+    return {
+      key: key || undefined,
+      xml: key && entries.has(key) ? await xmlPart(key, uri, local) : null,
+    };
   }
 
   const counts = emptyOoxmlStructure();
+  const slideDetails: (SlideDetails | null)[] = [];
   const paragraphs: string[] = [];
   const slideList = root.children.find((node) => is(node, ns.p, "sldIdLst"));
   for (const item of slideList?.children ?? []) {
     if (!is(item, ns.p, "sldId")) continue;
     counts.slides++;
+    slideDetails.push(null);
     const id = attribute(item, "id", ns.rels);
     const relation =
       id === undefined ? undefined : relations.get(presentationPart)?.get(id);
@@ -171,8 +212,70 @@ export async function probeOoxml(bytes: Uint8Array): Promise<OoxmlProbe> {
       invalidParts.add(name(presentationPart));
       continue;
     }
-    const slide = await xmlPart(relation.part, ns.p, "sld");
-    if (slide) measureSlide(slide, counts, paragraphs);
+    const slidePart = relation.part;
+    const slide = await xmlPart(slidePart, ns.p, "sld");
+    if (!slide) continue;
+    measureSlide(slide, counts, paragraphs);
+    const layout = await relatedXml(
+      relation.part,
+      "slideLayout",
+      ns.p,
+      "sldLayout",
+    );
+    const master = await relatedXml(
+      layout.key,
+      "slideMaster",
+      ns.p,
+      "sldMaster",
+    );
+    const slideOverride = (
+      await relatedXml(slidePart, "themeOverride", ns.a, "themeOverride")
+    ).xml;
+    const layoutOverride = (
+      await relatedXml(layout.key, "themeOverride", ns.a, "themeOverride")
+    ).xml;
+    const theme =
+      [slideOverride, layoutOverride].find((part) =>
+        child(part, ns.a, "fontScheme"),
+      ) ??
+      (await relatedXml(master.key, "theme", ns.a, "theme")).xml ??
+      (await relatedXml(presentationPart, "theme", ns.a, "theme")).xml;
+    const resolvePlaceholder = createPlaceholderResolver(
+      layout.xml,
+      master.xml,
+    );
+    const measureFont = createFontProbe(root, master.xml, theme);
+    const page: SlideDetails = { fonts: [], shapes: [] };
+    async function visit(tree: Xml | null, space: typeof pageCoordinates) {
+      for (const shape of shapeTree(tree)) {
+        const inherited = resolvePlaceholder(shape);
+        const data = child(child(shape, ns.a, "graphic"), ns.a, "graphicData");
+        const ref = child(data, ns.c, "chart");
+        const chartId = ref && attribute(ref, "id", ns.rels);
+        const chartRelation = chartId && relations.get(slidePart)?.get(chartId);
+        const chart =
+          chartRelation &&
+          chartRelation.part &&
+          entries.has(chartRelation.part) &&
+          hasRelationshipType(chartRelation, "chart")
+            ? await xmlPart(chartRelation.part, ns.c, "chartSpace")
+            : null;
+        measureFont(shape, inherited, page.fonts, chart);
+        const { geometry, children } = measureShapeGeometry(
+          shape,
+          inherited,
+          space,
+        );
+        page.shapes.push(geometry);
+        if (shape.local === "grpSp") await visit(shape, children);
+      }
+    }
+    await visit(slideShapeTree(slide), pageCoordinates);
+    counts.fontSelections += page.fonts.length;
+    counts.locatedShapes += page.shapes.filter(
+      ({ box }) => box !== null,
+    ).length;
+    slideDetails[slideDetails.length - 1] = page;
   }
   for (const key of entries.keys()) {
     switch (types.lookup(key)) {
@@ -198,5 +301,5 @@ export async function probeOoxml(bytes: Uint8Array): Promise<OoxmlProbe> {
     integrity.contentTypes &&
     integrity.relationships &&
     !integrity.invalidParts.length;
-  return { integrity, structure: counts, paragraphs };
+  return { integrity, structure: counts, paragraphs, slideDetails };
 }

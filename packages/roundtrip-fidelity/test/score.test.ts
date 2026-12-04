@@ -46,6 +46,8 @@ void test("recognizes native editable structures in an intact round trip", async
     morphSlides: 1,
     morphNamedShapes: 2,
     timingClickNodes: 3,
+    fontSelections: 4,
+    locatedShapes: 2,
   });
   assert.deepEqual(report.groups[0].archive, report.source);
   assert.deepEqual(report.groups[0].paragraphMatch, {
@@ -53,6 +55,24 @@ void test("recognizes native editable structures in an intact round trip", async
     original: 3,
     rate: 1,
   });
+  assert.deepEqual(report.groups[0].fontMatch, {
+    matched: 4,
+    original: 4,
+    rate: 1,
+  });
+  assert.deepEqual(report.groups[0].shapeGeometry, {
+    withinTolerance: 2,
+    original: 2,
+    rate: 1,
+    maxDeviationPt: 0,
+  });
+  const markdown = await readFile(path.join(output, "README.md"), "utf8");
+  assert.match(
+    markdown,
+    /Exact script font family matches[^\n]*4\/4 \(100\.0%\)/u,
+  );
+  assert.match(markdown, /Shape boxes within 1 pt[^\n]*2\/2 \(100\.0%\)/u);
+  assert.match(markdown, /Maximum shape box deviation[^\n]*0\.0000 pt/u);
 });
 
 void test("compares reference-engine exports without scoring missing pages", async (t) => {
@@ -165,6 +185,8 @@ void test("compares reference-engine exports without scoring missing pages", asy
   );
   assert.equal(failed.archive, null);
   assert.equal(failed.paragraphMatch, null);
+  assert.equal(failed.fontMatch, null);
+  assert.equal(failed.shapeGeometry, null);
   assert.deepEqual(failed.comparison.coverage, { compared: 0, selected: 2 });
   assert.equal(failed.comparison.distance, null);
   const markdown = await readFile(path.join(output, "README.md"), "utf8");
@@ -369,6 +391,8 @@ void test("reveals flattening, dangling relationships, and damaged archives inde
     morphSlides: 0,
     morphNamedShapes: 0,
     timingClickNodes: 0,
+    fontSelections: 1,
+    locatedShapes: 1,
   });
   assert.deepEqual(disconnected.archive.integrity, {
     zip: true,
