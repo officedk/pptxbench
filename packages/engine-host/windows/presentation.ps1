@@ -11,8 +11,13 @@ function Get-ComApplication {
     }
     $script:ownsApp = -not $running.Count
     $script:app = [Desktop]::CreatePresentationApplication($info.ClassId, [Environment]::Is64BitProcess)
-    try { $script:app.AutomationSecurity = 3 } catch { }
-    try { $script:app.DisplayAlerts = 1 } catch { }
+    $script:appSettings = @{}
+    foreach ($setting in @{ AutomationSecurity = 3; DisplayAlerts = 1 }.GetEnumerator()) {
+        try {
+            $script:appSettings[$setting.Key] = $script:app.($setting.Key)
+            $script:app.($setting.Key) = $setting.Value
+        } catch { }
+    }
     if ($null -eq $script:app.Presentations) {
         $script:app.Visible = -1
     }
@@ -22,7 +27,13 @@ function Get-ComApplication {
 function Release-ComApplication {
     if ($null -eq $script:app) { return }
     try {
-        if ($script:ownsApp -and $script:app.Presentations.Count -eq 0) { $script:app.Quit() }
+        if ($script:ownsApp -and $script:app.Presentations.Count -eq 0) {
+            $script:app.Quit()
+        } else {
+            foreach ($setting in $script:appSettings.GetEnumerator()) {
+                try { $script:app.($setting.Key) = $setting.Value } catch { }
+            }
+        }
     } finally {
         [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($script:app)
         $script:app = $null
@@ -62,8 +73,8 @@ function Remove-DesktopSession([string]$Id) {
     try { Close-Presentation $session.Presentation }
     finally {
         $script:sessions.Remove($Id)
-        Remove-Item -LiteralPath $session.Folder -Recurse -Force
-        if (-not $script:sessions.Count) { Release-ComApplication }
+        try { if (-not $script:sessions.Count) { Release-ComApplication } }
+        finally { Remove-WorkFolder $session.Folder }
     }
 }
 

@@ -55,6 +55,21 @@ function New-Workspace([string]$Id = [Guid]::NewGuid().ToString('N')) {
     return $folder
 }
 
+function Remove-WorkFolder([string]$Folder) {
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    while (Test-Path -LiteralPath $Folder) {
+        try {
+            Remove-Item -LiteralPath $Folder -Recurse -Force -ErrorAction Stop
+            return
+        } catch [IO.IOException] {
+            # WPS briefly retains the saved copy after SaveCopyAs returns.
+            $reason = $_.Exception.HResult -band 0xffff
+            if ($reason -notin @(32, 33) -or $deadline.Elapsed.TotalSeconds -ge 5) { throw }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+}
+
 function Send-Archive($Response, [string]$Folder, [string]$Destination) {
     [IO.Compression.ZipFile]::CreateFromDirectory($Folder, $Destination, [IO.Compression.CompressionLevel]::NoCompression, $false)
     Send-File $Response 'application/zip' $Destination
@@ -134,7 +149,7 @@ function Invoke-Open($Request, $Response) {
                 finally { Close-Presentation $presentation }
             }
             finally {
-                Remove-Item -LiteralPath $folder -Recurse -Force
+                Remove-WorkFolder $folder
                 if (-not $script:sessions.Count) { Release-ComApplication }
             }
         }
@@ -195,7 +210,7 @@ function Invoke-Operation($Request, $Response) {
                 Send-Archive $Response $frames (Join-Path $folder 'frames.zip')
             }
         }
-    } finally { Remove-Item -LiteralPath $folder -Recurse -Force }
+    } finally { Remove-WorkFolder $folder }
 }
 
 function Invoke-Request($Context) {
@@ -244,7 +259,7 @@ function Invoke-Request($Context) {
 
 $script:failureLog = Join-Path ([IO.Path]::GetTempPath()) "pptxbench-engine-host-$Engine.failure.log"
 $startupLog = Join-Path ([IO.Path]::GetTempPath()) "pptxbench-engine-host-$Engine.log"
-Remove-Item -LiteralPath $startupLog -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $startupLog, $script:failureLog -Force -ErrorAction SilentlyContinue
 trap {
     [IO.File]::WriteAllText($startupLog, ($_ | Out-String))
     exit 1
@@ -262,7 +277,7 @@ $listener = [Net.HttpListener]::new()
 $listener.Prefixes.Add("http://127.0.0.1:$Port/")
 try {
     $listener.Start()
-    if (Test-Path -LiteralPath $script:workRoot) { Remove-Item -LiteralPath $script:workRoot -Recurse -Force }
+    Remove-WorkFolder $script:workRoot
     [void][IO.Directory]::CreateDirectory($script:workRoot)
     $pending = $listener.GetContextAsync()
     while (-not (Test-Path -LiteralPath $StopFile)) {
@@ -276,5 +291,5 @@ try {
     foreach ($id in @($script:sessions.Keys)) {
         try { Remove-DesktopSession $id } catch { Write-Warning $_.Exception.Message }
     }
-    if (Test-Path -LiteralPath $script:workRoot) { Remove-Item -LiteralPath $script:workRoot -Recurse -Force }
+    Remove-WorkFolder $script:workRoot
 }
