@@ -27,6 +27,9 @@ public static class Desktop
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint source, uint target, bool attach);
     [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr position,
+        int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr window, StringBuilder title, int capacity);
@@ -36,6 +39,23 @@ public static class Desktop
     [DllImport("user32.dll")] private static extern bool CloseDesktop(IntPtr desktop);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern bool GetUserObjectInformation(IntPtr handle, int index, StringBuilder value, int size, out int needed);
+
+    [DllImport("ole32.dll")]
+    private static extern int CoCreateInstance(ref Guid clsid, IntPtr outer, uint context, ref Guid iid, out IntPtr instance);
+
+    public static object CreatePresentationApplication(Guid clsid, bool use64BitServer)
+    {
+        // PowerPoint and WPS register the same class ID. Require the engine's registry architecture
+        // and use IDispatch so another product's registered type library cannot bind a typed RCW.
+        const uint LocalServer = 4, Activate32BitServer = 0x40000, Activate64BitServer = 0x80000;
+        var dispatch = new Guid("00020400-0000-0000-C000-000000000046");
+        IntPtr instance;
+        int result = CoCreateInstance(ref clsid, IntPtr.Zero,
+            LocalServer | (use64BitServer ? Activate64BitServer : Activate32BitServer), ref dispatch, out instance);
+        if (result < 0) Marshal.ThrowExceptionForHR(result);
+        try { return Marshal.GetUniqueObjectForIUnknown(instance); }
+        finally { Marshal.Release(instance); }
+    }
 
     public static void Initialize() { SetProcessDPIAware(); }
 
@@ -84,6 +104,15 @@ public static class Desktop
     public static bool Visible(IntPtr window) { return IsWindowVisible(window); }
     public static void HideWindow(IntPtr window) { ShowWindow(window, Hide); }
     public static void RestoreWindow(IntPtr window) { ShowWindow(window, ShowNoActivate); }
+
+    public static bool IsTopmost(IntPtr window) { return (GetWindowLong(window, -20) & 8) != 0; }
+
+    public static bool SetTopmost(IntPtr window, bool topmost)
+    {
+        // Change only the z-order. The fullscreen show can occupy a different monitor from the editor.
+        const uint NoSize = 1, NoMove = 2, NoActivate = 16;
+        return SetWindowPos(window, new IntPtr(topmost ? -1 : -2), 0, 0, 0, 0, NoSize | NoMove | NoActivate);
+    }
 
     public static bool Focus(IntPtr window)
     {

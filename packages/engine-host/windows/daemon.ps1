@@ -221,12 +221,17 @@ function Invoke-Request($Context) {
         $status = if ($code -eq 'session-not-found' -or $code -eq 'unknown-operation') { 404 }
                   elseif ($code) { 422 }
                   else { $code = 'engine-failure'; 500 }
+        if ($code -eq 'engine-failure') {
+            $diagnostics = "$($request.Url.AbsolutePath): $($failure.Message)`r`n$($_.ScriptStackTrace)"
+            [IO.File]::WriteAllText($script:failureLog, $diagnostics)
+        }
         $details = if ($failure.Data.Contains('Details')) { $failure.Data['Details'] } else { @{} }
         try { Send-Json $response $status @{ code = $code; message = $failure.Message; details = $details } }
         catch { } # A disconnected client can no longer receive an error response.
     } finally { $response.Close() }
 }
 
+$script:failureLog = Join-Path ([IO.Path]::GetTempPath()) "pptxbench-engine-host-$Engine.failure.log"
 $startupLog = Join-Path ([IO.Path]::GetTempPath()) "pptxbench-engine-host-$Engine.log"
 Remove-Item -LiteralPath $startupLog -Force -ErrorAction SilentlyContinue
 trap {

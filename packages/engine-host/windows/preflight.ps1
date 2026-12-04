@@ -19,6 +19,7 @@ function Get-EngineInfo {
     if ($file.Name -ine $expectedName) { Fail 'engine-mismatch' 'The COM registration selects a different engine.' }
     $version = $file.VersionInfo
     return @{
+        ClassId = [Guid]$classId
         Path = $file.FullName
         ProcessName = [IO.Path]::GetFileNameWithoutExtension($file.Name)
         Version = '{0}.{1}.{2}.{3}' -f $version.FileMajorPart, $version.FileMinorPart, $version.FileBuildPart, $version.FilePrivatePart
