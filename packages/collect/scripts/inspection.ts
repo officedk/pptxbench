@@ -78,6 +78,12 @@ function children(node: ImportedNode): ImportedNode[] {
   return node.children.filter((child) => "kind" in child);
 }
 
+function slideObjects(node: ImportedNode): ImportedNode[] {
+  return children(node).flatMap((child) =>
+    child.kind === "group" ? slideObjects(child) : [child],
+  );
+}
+
 function plainText(node: ImportedNode): string {
   return node.children
     .map((child) => {
@@ -103,7 +109,7 @@ export async function sdkSummary(archive: Uint8Array): Promise<SlideSummary[]> {
   return children(document)
     .filter(({ kind }) => kind === "slide")
     .map((slide, index) => {
-      const objects = children(slide);
+      const objects = slideObjects(slide);
       return {
         text: objects
           .filter(({ kind }) => kind === "text")

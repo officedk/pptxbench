@@ -1,5 +1,12 @@
 import { child } from "./shapes.ts";
-import { attribute, descendants, is, ns, type Xml } from "./xml.ts";
+import {
+  attribute,
+  contentChildren,
+  descendants,
+  is,
+  ns,
+  type Xml,
+} from "./xml.ts";
 
 type Script = "latin" | "ea" | "cs";
 type ThemeCollection = "major" | "minor";
@@ -86,7 +93,10 @@ function localeScript(language: string | undefined) {
   }
 }
 
-const kana = /\p{Script_Extensions=Hiragana}|\p{Script_Extensions=Katakana}/u;
+// Kana letters include the prolonged sound mark, while shared punctuation
+// such as U+3002 must leave Han font selection to the locale.
+const kana =
+  /[\p{Letter}&&[\p{Script_Extensions=Hiragana}\p{Script_Extensions=Katakana}]]/v;
 const hangul = /\p{Script=Hangul}/u;
 
 function eastAsianLocale(stack: readonly (Xml | null)[]) {
@@ -160,7 +170,7 @@ function fontRef(shapes: readonly (Xml | null)[]) {
     const idx = ref && attribute(ref, "idx");
     if (idx === "major" || idx === "minor") return idx;
   }
-  return "minor";
+  return null;
 }
 
 function themeFamily(theme: ThemeFonts, script: Script, code: string) {
@@ -184,6 +194,13 @@ function resolveFamily(
     return themeFamily(theme[group], slot, code);
   }
   return themeFamily(theme[collection], script, code);
+}
+
+function* textChildren(node: Xml): Generator<Xml> {
+  for (const child of contentChildren(node)) {
+    if (is(child, ns.mc, "AlternateContent")) yield* textChildren(child);
+    else yield child;
+  }
 }
 
 export function createFontProbe(
@@ -222,7 +239,7 @@ export function createFontProbe(
             )
           : [];
     for (const textBody of bodies) {
-      for (const paragraph of textBody.children) {
+      for (const paragraph of textChildren(textBody)) {
         if (!is(paragraph, ns.a, "p")) continue;
         const properties = child(paragraph, ns.a, "pPr");
         const level = paragraphLevel(properties);
@@ -232,9 +249,11 @@ export function createFontProbe(
           ...placeholderProperties(layout, level),
           ...placeholderProperties(masterShape, level),
           ...levelProperties(masterDefaults, level),
-          ...levelProperties(presentationDefaults, level),
+          // The presentation text style supplies fonts when the shape has
+          // no theme font reference of its own or inherited from a placeholder.
+          ...levelProperties(collection ? null : presentationDefaults, level),
         ];
-        for (const run of paragraph.children) {
+        for (const run of textChildren(paragraph)) {
           if (!is(run, ns.a, "r") && !is(run, ns.a, "fld")) continue;
           const value = child(run, ns.a, "t")?.text;
           if (!value) continue;
@@ -248,7 +267,7 @@ export function createFontProbe(
             const family = resolveFamily(
               stack,
               scheme,
-              collection,
+              collection ?? "minor",
               script,
               code,
             );
