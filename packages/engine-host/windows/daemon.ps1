@@ -168,6 +168,14 @@ function Invoke-Operation($Request, $Response) {
             Invoke-Open $Request $Response
             return
         }
+        '/saveAs' {
+            $session = Get-DesktopSession (Read-Json $Request)
+            # WPS can keep its SaveCopyAs handle until the presentation closes.
+            $output = Join-Path $session.Folder ("saved-{0}.pptx" -f [Guid]::NewGuid().ToString('N'))
+            $session.Presentation.SaveCopyAs($output, 24)
+            Send-File $Response $script:pptxType $output
+            return
+        }
         '/close' {
             $parameters = Read-Json $Request
             $null = Get-DesktopSession $parameters
@@ -192,11 +200,6 @@ function Invoke-Operation($Request, $Response) {
         $parameters = Read-Json $Request
         $session = Get-DesktopSession $parameters
         switch -CaseSensitive ($path) {
-            '/saveAs' {
-                $output = Join-Path $folder 'saved.pptx'
-                $session.Presentation.SaveCopyAs($output, 24)
-                Send-File $Response $script:pptxType $output
-            }
             '/captureWindow' {
                 $output = Join-Path $folder 'editor.png'
                 Save-EditorFrame $session $output
