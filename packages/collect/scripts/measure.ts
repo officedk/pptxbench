@@ -1,18 +1,15 @@
 import { execFile, fork, type ChildProcess } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
-import { mkdtemp, open, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout } from "node:timers";
 import { promisify } from "node:util";
 
-import {
-  workflowSize,
-  type WorkflowRun,
-  type WorkflowSample,
-} from "../src/index.ts";
+import type { WorkflowRun, WorkflowSample } from "../src/index.ts";
+import { verifyPreviews } from "./previews.ts";
 import { createProject } from "./project.ts";
-import type { Round, RoundResult } from "./workflow-worker.ts";
+import type { CompletedRound, Round, RoundResult } from "./workflow-worker.ts";
 
 const exec = promisify(execFile);
 const worker = new URL("workflow-worker.ts", import.meta.url);
@@ -53,29 +50,26 @@ function newWorker(): ChildProcess {
   return fork(worker, { stdio: ["ignore", "ignore", "inherit", "ipc"] });
 }
 
-function request(
-  process: ChildProcess,
-  round: Round,
-): Promise<WorkflowSample["phases"]> {
+function request(process: ChildProcess, round: Round): Promise<CompletedRound> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(
       () => finish(new Error("Workflow round timed out")),
       300_000,
     );
-    function finish(error?: Error, phases?: WorkflowSample["phases"]): void {
+    function finish(error?: Error, completed?: CompletedRound): void {
       clearTimeout(timer);
       process.off("message", onMessage);
       process.off("exit", onExit);
       process.off("error", finish);
       if (error) reject(error);
-      else resolve(phases!);
+      else resolve(completed!);
     }
     function onExit(code: number | null, signal: NodeJS.Signals | null): void {
       finish(new Error(`Workflow worker exited early: ${code ?? signal}`));
     }
     function onMessage(result: RoundResult): void {
       if ("error" in result) finish(new Error(result.error));
-      else finish(undefined, result.phases);
+      else finish(undefined, result);
     }
     process.once("message", onMessage);
     process.once("exit", onExit);
@@ -86,7 +80,10 @@ function request(
   });
 }
 
-async function artifacts(round: Round): Promise<WorkflowSample["artifacts"]> {
+async function artifacts(
+  round: Round,
+  inspectedPages: CompletedRound["inspectedPages"],
+): Promise<WorkflowSample["artifacts"]> {
   const deck = join(round.output, "deck.pptx");
   const { stdout } = await exec("python", [
     "-c",
@@ -113,38 +110,11 @@ with ZipFile(sys.argv[1]) as archive:
   )
     throw new Error(`Unexpected PPTX size or page count: ${stdout.trim()}`);
 
-  const pages = [];
-  for (const file of await readdir(round.output)) {
-    if (!file.endsWith(".png")) continue;
-    const page = Number(/^page-(\d+)\.png$/u.exec(file)?.[1]);
-    const fileHandle = await open(join(round.output, file));
-    const header = Buffer.alloc(24);
-    try {
-      await fileHandle.read(header);
-    } finally {
-      await fileHandle.close();
-    }
-    if (
-      header.subarray(0, 8).compare(Buffer.from("89504e470d0a1a0a", "hex")) !==
-        0 ||
-      header.toString("ascii", 12, 16) !== "IHDR"
-    )
-      throw new Error(`Invalid PNG header: ${file}`);
-    const width = header.readUInt32BE(16);
-    const height = header.readUInt32BE(20);
-    if (width !== workflowSize.width || height !== workflowSize.height)
-      throw new Error(`Unexpected PNG size for ${file}: ${width} x ${height}`);
-    pages.push({ page, width, height });
-  }
-  pages.sort((a, b) => a.page - b.page);
-  if (
-    pages.length !== round.run.pages.length ||
-    pages.some(({ page }, index) => page !== round.run.pages[index])
-  )
-    throw new Error(
-      `Unexpected rendered page selection: ${JSON.stringify(pages)}`,
-    );
-  return { slideCount, pages };
+  return {
+    slideCount,
+    pages:
+      inspectedPages ?? (await verifyPreviews(round.output, round.run.pages)),
+  };
 }
 
 export async function measure(run: WorkflowRun): Promise<WorkflowSample[]> {
@@ -165,11 +135,11 @@ export async function measure(run: WorkflowRun): Promise<WorkflowSample[]> {
         peakRssBytes = Math.max(peakRssBytes, treeRss(pid));
       }, rssIntervalMs);
       try {
-        const phases = await request(child, round);
+        const { phases, inspectedPages } = await request(child, round);
         const totalNs = Number(process.hrtime.bigint() - start);
         peakRssBytes = Math.max(peakRssBytes, treeRss(pid));
         clearInterval(monitor);
-        const result = await artifacts(round);
+        const result = await artifacts(round, inspectedPages);
         if (index >= run.warmupRuns) {
           samples.push({ phases, totalNs, peakRssBytes, artifacts: result });
         }
