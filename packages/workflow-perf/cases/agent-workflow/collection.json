@@ -1,5 +1,5 @@
 {
-  "collectorImage": "sha256:2b84faf8016ba2e8d144d942278d5f295bbd5c07ecaa9a79c4e6b06d2eeb3ae1",
+  "collectorImage": "sha256:24a232fa570e8b19fab8604c980069c14daf58f2d08a189c7028ed504f747ab5",
   "skill": {
     "repository": "https://github.com/anthropics/skills",
     "path": "skills/pptx",
@@ -16,7 +16,7 @@
   "warm": "One persistent SDK worker per track and workload. A fresh document is resolved once per round.",
   "phases": {
     "generate": "Create or revise the full presentation and write PPTX, including the upstream theme patch when applicable.",
-    "validate": "Run the skill validator or the independent pptxdk validation package on the written PPTX.",
+    "validate": "Run the upstream skill validator on the written PPTX. For pptxdk, generation performs contract validation and this stage records zero.",
     "render": "Write the PNGs at 150 DPI. The skill converts the full PPTX to PDF before cutting the requested pages.",
     "inspect": "Verify text, table contents, native chart data, and picture descriptions from all slides for creation. Read the fresh target PNG and verify its page and dimensions for revision."
   },
