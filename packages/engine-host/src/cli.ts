@@ -6,13 +6,16 @@ import { parseArgs } from "node:util";
 import {
   EngineHost,
   EngineHostError,
+  LibreOfficeHost,
   deployEngineHost,
   type ComStep,
+  type ExportSlidesRequest,
   type PreflightRequirements,
+  type SlideExport,
   type SlideshowStep,
 } from "./index.ts";
 
-const help = `Usage: pptx-engine-host <command> <powerpoint|wps> [options]
+const help = `Usage: pptx-engine-host <command> <powerpoint|wps|libreoffice> [options]
 
   deploy        Install or update both Windows tasks over SSH (omit engine)
   preflight     --requirements <json>
@@ -23,6 +26,9 @@ const help = `Usage: pptx-engine-host <command> <powerpoint|wps> [options]
   captureWindow --session <id> --output <png>
   runSlideshow  --session <id> --steps <json> --output <folder>
   evalCom       --session <id> --expression <json>
+
+LibreOffice in the Linux collector image supports exportSlides and:
+  saveAs libreoffice --input <pptx> --output <pptx>
 
 Connection: --endpoint <url> or PPTX_ENGINE_HOST
 SSH options: --ssh-key <path>, --powerpoint-port <port>, --wps-port <port>
@@ -74,8 +80,14 @@ async function run(args: string[]): Promise<void> {
     print(await deployEngineHost(connection));
     return;
   }
-  if (extra.length || (engine !== "powerpoint" && engine !== "wps")) {
-    throw new EngineHostError("usage", "Specify an engine: powerpoint or wps.");
+  if (
+    extra.length ||
+    (engine !== "powerpoint" && engine !== "wps" && engine !== "libreoffice")
+  ) {
+    throw new EngineHostError(
+      "usage",
+      "Specify powerpoint, wps, or libreoffice.",
+    );
   }
   const required = (key: keyof typeof values): string => {
     const value = values[key];
@@ -84,6 +96,42 @@ async function run(args: string[]): Promise<void> {
     }
     return value;
   };
+  const exportSlides = async (
+    render: (request: ExportSlidesRequest) => Promise<SlideExport>,
+  ): Promise<void> => {
+    const output = required("output");
+    const { slides, exportDescription } = await render({
+      pptx: await readFile(required("input")),
+      width: Number(required("width")),
+      height: Number(required("height")),
+      ...(values.pages === undefined
+        ? {}
+        : { pages: values.pages.split(",").map(Number) }),
+    });
+    await mkdir(output, { recursive: true });
+    for (const { page, png } of slides)
+      await writeFile(join(output, `${page}.png`), png);
+    print({ exportDescription, pages: slides.map(({ page }) => page) });
+  };
+  if (engine === "libreoffice") {
+    const host = new LibreOfficeHost();
+    switch (command) {
+      case "exportSlides":
+        await exportSlides((request) => host.exportSlides(request));
+        return;
+      case "saveAs":
+        await writeFile(
+          required("output"),
+          await host.saveAs(await readFile(required("input"))),
+        );
+        return;
+      default:
+        throw new EngineHostError(
+          "usage",
+          `Unknown LibreOffice command: ${command}.`,
+        );
+    }
+  }
   const host = new EngineHost(
     values.endpoint ? { endpoint: values.endpoint } : {},
   );
@@ -97,22 +145,9 @@ async function run(args: string[]): Promise<void> {
           ),
         );
         break;
-      case "exportSlides": {
-        const output = required("output");
-        const { slides, exportDescription } = await host.exportSlides(engine, {
-          pptx: await readFile(required("input")),
-          width: Number(required("width")),
-          height: Number(required("height")),
-          ...(values.pages === undefined
-            ? {}
-            : { pages: values.pages.split(",").map(Number) }),
-        });
-        await mkdir(output, { recursive: true });
-        for (const { page, png } of slides)
-          await writeFile(join(output, `${page}.png`), png);
-        print({ exportDescription, pages: slides.map(({ page }) => page) });
+      case "exportSlides":
+        await exportSlides((request) => host.exportSlides(engine, request));
         break;
-      }
       case "open":
         print(
           await host.open(engine, {
