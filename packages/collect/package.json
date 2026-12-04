@@ -22,7 +22,8 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json --pretty false",
     "test": "node --conditions=source --test --test-reporter=spec 'test/**/*.test.ts'",
     "test:dist": "node --test --test-reporter=spec 'test/**/*.test.ts'",
-    "workflow-perf": "node --conditions=source scripts/collect-workflow.ts"
+    "workflow-perf": "node --conditions=source scripts/collect-workflow.ts",
+    "presentation": "node --conditions=source scripts/collect-presentation.ts"
   },
   "dependencies": {
     "@pptxbench/core": "workspace:*",
@@ -44,7 +45,7 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "24.0.0",
+      "version": "26.13.1",
       "onFail": "download"
     }
   },

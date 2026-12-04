@@ -54,6 +54,10 @@
     "workflow-perf": {
       "cache": false,
       "tags": ["work:on-demand"]
+    },
+    "presentation": {
+      "cache": false,
+      "tags": ["work:on-demand"]
     }
   }
 }

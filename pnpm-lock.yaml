@@ -271,8 +271,8 @@ importers:
         specifier: 0.8.3
         version: 0.8.3
       node:
-        specifier: runtime:24.0.0
-        version: runtime:24.0.0
+        specifier: runtime:26.13.1
+        version: runtime:26.13.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.79.0
