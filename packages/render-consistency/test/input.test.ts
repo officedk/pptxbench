@@ -29,9 +29,9 @@ void test("reads original page numbers, white-backs transparency and hashes the 
     "case.json": Buffer.from(
       JSON.stringify({
         case: "Sample",
-        pages: [1, 3],
+        pages: [1, { page: 3, tags: ["text", "layout"] }],
         size: { width: 1, height: 1 },
-        renderers: {
+        groups: {
           a: { name: "A", version: "1" },
           b: { name: "B", version: "2" },
         },
@@ -51,6 +51,8 @@ void test("reads original page numbers, white-backs transparency and hashes the 
   }
   const input = await readInput(root);
   assert.equal(input.digest, expected.digest("hex"));
+  assert.deepEqual(input.pages, [1, 3]);
+  assert.deepEqual(input.pageTags, { 3: ["text", "layout"] });
   const image = input.groups[0]!.images.get(1)!;
   assert.equal(image.status, "ok");
   if (image.status === "ok") assert.deepEqual([...image.rgb], [255, 255, 255]);
@@ -67,6 +69,20 @@ void test("reads original page numbers, white-backs transparency and hashes the 
   const gray = (await readInput(root)).groups[0]!.images.get(3)!;
   assert.equal(gray.status, "ok");
   if (gray.status === "ok") assert.deepEqual([...gray.rgb], [188, 188, 188]);
+  const p3 = await sharp(Buffer.from([255, 0, 0]), {
+    raw: { width: 1, height: 1, channels: 3 },
+  })
+    .withIccProfile("p3")
+    .png()
+    .toBuffer();
+  assert.notDeepEqual(
+    await sharp(p3, { ignoreIcc: true }).raw().toBuffer(),
+    Buffer.from([255, 0, 0]),
+  );
+  await writeFile(linear, p3);
+  const red = (await readInput(root)).groups[0]!.images.get(3)!;
+  assert.equal(red.status, "ok");
+  if (red.status === "ok") assert.deepEqual([...red.rgb], [255, 0, 0]);
   await writeFile(linear, png.subarray(0, png.length - 12));
   assert.equal(
     (await readInput(root)).groups[0]!.images.get(3)?.status,

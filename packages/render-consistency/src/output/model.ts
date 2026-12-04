@@ -1,3 +1,4 @@
+import { capabilityTagSchema } from "@pptxbench/core";
 import { z } from "zod";
 
 import type { GroupLabel } from "../input.ts";
@@ -24,6 +25,9 @@ export const reportSchema = z.strictObject({
   sample: text,
   size,
   pages: z.array(page).min(1),
+  pageTags: z
+    .record(z.string().regex(/^[1-9]\d*$/u), z.array(capabilityTagSchema))
+    .optional(),
   groups: z
     .array(
       z.object({
