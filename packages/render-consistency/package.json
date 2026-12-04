@@ -3,8 +3,7 @@
   "version": "0.2.0",
   "private": true,
   "files": [
-    "dist",
-    "assets"
+    "dist"
   ],
   "type": "module",
   "exports": {
@@ -23,14 +22,10 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json --pretty false",
     "test": "node --conditions=source --test --test-reporter=spec 'test/**/*.test.ts'",
     "test:dist": "node --test --test-reporter=spec 'test/**/*.test.ts'",
-    "compare": "node src/cli.ts"
+    "compare": "node --conditions=source src/cli.ts"
   },
   "dependencies": {
-    "@napi-rs/canvas": "^1.2.1",
-    "mdast-util-gfm-strikethrough": "^2.0.1",
-    "mdast-util-gfm-table": "^2.0.1",
-    "mdast-util-to-markdown": "^2.2.5",
-    "sharp": "^0.35.6",
+    "@pptxbench/core": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -39,6 +34,7 @@
     "@types/node": "catalog:node-24",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "sharp": "^0.35.6",
     "tsrs": "catalog:",
     "typescript-7": "catalog:"
   },
