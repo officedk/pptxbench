@@ -6,6 +6,7 @@ export default defineConfig({
   projects: [
     "tsconfig.json",
     "packages/tooling-config/tsconfig.json",
+    "packages/core/tsconfig.json",
     "packages/render-consistency/tsconfig.json",
     "packages/engine-host/tsconfig.json",
   ],
