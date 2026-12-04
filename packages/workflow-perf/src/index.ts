@@ -1,10 +1,8 @@
-import { writeFile } from "node:fs/promises";
-import path from "node:path";
-
 import { publishOutput } from "@pptxbench/core";
 
 import { score, type WorkflowReport } from "./compute.ts";
 import { readInput } from "./input.ts";
+import { writeOutput } from "./output.ts";
 
 export type { WorkflowReport } from "./compute.ts";
 export type { WorkflowInput } from "./input.ts";
@@ -21,10 +19,7 @@ export async function compare(
     async (staging, source) => {
       const { input, inputSha256 } = await readInput(source);
       report = score(input, inputSha256);
-      await writeFile(
-        path.join(staging, "report.json"),
-        JSON.stringify(report, null, 2) + "\n",
-      );
+      await writeOutput(staging, report);
     },
   );
   return report!;
