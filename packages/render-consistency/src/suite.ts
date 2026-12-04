@@ -6,6 +6,7 @@ import {
   link,
   readSuiteInputTrees,
   renderMarkdown,
+  suitePageMetric,
   table,
   text,
   type CapabilityTag,
@@ -13,7 +14,7 @@ import {
 
 import { parseInputTree, retainInputFile } from "./input.ts";
 import { writeSample } from "./output/index.ts";
-import { scores } from "./output/markdown.ts";
+import { formatDistance } from "./output/markdown.ts";
 import type { Report } from "./output/model.ts";
 
 type Pair = Report["pairs"][number];
@@ -41,7 +42,6 @@ function aggregate(
   let selected = 0;
   let compared = 0;
   let total = 0;
-  let wholePageTotal = 0;
   for (const { report } of samples) {
     const tagged = (page: number) =>
       capability === undefined || report.pageTags?.[page]?.includes(capability);
@@ -50,25 +50,23 @@ function aggregate(
       if (!tagged(page.page)) continue;
       compared++;
       total += page.distance;
-      wholePageTotal += page.wholePageDistance;
     }
   }
   return {
     left,
     right,
     distance: compared ? total / compared : null,
-    wholePageDistance: compared ? wholePageTotal / compared : null,
     coverage: { compared, selected },
   };
 }
 
-function scoresWithCoverage(
+function distanceWithCoverage(
   pair: PairSummary | undefined,
   selected: number,
 ): string {
   if (!pair) return `— (0/${selected})`;
   const { compared, selected: total } = pair.coverage;
-  return `${scores(pair.distance, pair.wholePageDistance)} (${compared}/${total})`;
+  return `${formatDistance(pair.distance)} (${compared}/${total})`;
 }
 
 /** Run the same scorer used for standalone samples in a single publishing transaction. */
@@ -110,6 +108,7 @@ export async function writeSuite(
   );
   const report = {
     benchmarkVersion,
+    metric: suitePageMetric(samples.map(({ report }) => report.size)),
     inputSha256,
     samples: samples.map(({ id, reportPath, report }) => ({
       id,
@@ -125,10 +124,10 @@ export async function writeSuite(
   };
   const labels = pairs.map(({ left, right }) => text(`${left} × ${right}`));
   const summary = table([
-    [text("Pair"), text("Page distance / Whole page (coverage)")],
+    [text("Pair"), text("Page distance (coverage)")],
     ...pairs.map((pair, index) => [
       labels[index]!,
-      text(scoresWithCoverage(pair, pair.coverage.selected)),
+      text(distanceWithCoverage(pair, pair.coverage.selected)),
     ]),
   ]);
   const sampleTable = table([
@@ -137,7 +136,7 @@ export async function writeSuite(
       link(report.sample, reportPath),
       ...pairs.map(({ left, right }) =>
         text(
-          scoresWithCoverage(
+          distanceWithCoverage(
             findPair(report.pairs, left, right),
             report.pages.length,
           ),
@@ -151,7 +150,7 @@ export async function writeSuite(
       label,
       ...capabilityPairs.map((entries) => {
         const pair = entries[index]!;
-        return text(scoresWithCoverage(pair, pair.coverage.selected));
+        return text(distanceWithCoverage(pair, pair.coverage.selected));
       }),
     ]),
   ]);

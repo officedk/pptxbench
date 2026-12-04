@@ -1,9 +1,10 @@
 import {
   type Capture,
+  type Hotspot,
   type OoxmlProbe,
   type Size,
   type matchParagraphs,
-  type tileGrid,
+  type pageMetric,
 } from "@pptxbench/core";
 
 export type Participant = { name: string; version: string; note: string };
@@ -15,8 +16,7 @@ export type Render = { page: number } & (
 export type PageDistance = {
   page: number;
   distance: number;
-  wholePageDistance: number;
-  selectedTiles: number[];
+  hotspots: Hotspot[];
   figure: string;
 };
 export type Group = Participant & {
@@ -34,23 +34,20 @@ export type SampleReport = {
   inputSha256: string;
   size: Size;
   pages: number[];
-  metric: ReturnType<typeof tileGrid> & { id: "top-tile-mean-max-rgb" };
+  metric: ReturnType<typeof pageMetric>;
   referenceEngine: Participant & { renders: Render[] };
   source: Archive;
   groups: Group[];
 };
 
 export function averagePages(
-  pages: readonly Pick<PageDistance, "distance" | "wholePageDistance">[],
+  pages: readonly Pick<PageDistance, "distance">[],
   selected: number,
 ) {
   const compared = pages.length;
   return {
     distance: compared
       ? pages.reduce((sum, page) => sum + page.distance, 0) / compared
-      : null,
-    wholePageDistance: compared
-      ? pages.reduce((sum, page) => sum + page.wholePageDistance, 0) / compared
       : null,
     coverage: { compared, selected },
   };

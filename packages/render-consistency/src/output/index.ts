@@ -1,9 +1,9 @@
 import { mkdir, readFile, writeFile, lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 
-import { inspectPng, tileGrid } from "@pptxbench/core";
+import { inspectPng, pageMetric } from "@pptxbench/core";
 
-import { compareGroups } from "../compute.ts";
+import { compareSlide, groupPairs, summarizePages } from "../compute.ts";
 import { drawComparison } from "../figure.ts";
 import type { Input } from "../input.ts";
 import { markdown } from "./markdown.ts";
@@ -42,10 +42,9 @@ export async function writeSample(
   input: Input,
   version: string,
 ): Promise<Report> {
-  const pairs = compareGroups(input);
   const report: Report = {
     benchmarkVersion: version,
-    metric: { id: "top-tile-mean-max-rgb", ...tileGrid(input.size) },
+    metric: pageMetric(input.size),
     inputSha256: input.digest,
     sample: input.sample,
     size: input.size,
@@ -70,19 +69,14 @@ export async function writeSample(
     }
     report.groups.push({ ...group, pages });
   }
-  for (const { pages, ...pair } of pairs) {
-    const a = input.groups.findIndex((g) => g.id === pair.left),
-      b = input.groups.findIndex((g) => g.id === pair.right);
-    const left = input.groups[a]!,
-      right = input.groups[b]!;
-    const entries = await mapPages(
-      pages,
-      async ({ differences, ...result }) => {
-        const { page } = result;
-        const l = left.images.get(page),
-          r = right.images.get(page);
-        if (l?.status !== "ok" || r?.status !== "ok")
-          throw new Error("Missing pixels for measured slide " + page);
+  const pairs = groupPairs(input.groups);
+  const pairPages: Report["pairs"][number]["pages"][] = pairs.map(() => []);
+  // Release full-resolution error maps before comparing the next slide.
+  for (const page of input.pages) {
+    await mapPages(
+      compareSlide(input.groups, pairs, page, input.size),
+      async ({ pair, left, right, result: { errorMap, ...result } }) => {
+        const [a, b] = pairs[pair]!;
         const figure = figureAsset(a, b, page);
         await save(
           figure,
@@ -90,16 +84,24 @@ export async function writeSample(
             sample: input.sample,
             ...result,
             size: input.size,
-            differences,
-            left: { label: groupLabel(left), rgb: l.rgb },
-            right: { label: groupLabel(right), rgb: r.rgb },
+            errorMap,
+            left: { label: groupLabel(input.groups[a]!), rgb: left },
+            right: { label: groupLabel(input.groups[b]!), rgb: right },
           }),
         );
-        return { ...result, figure };
+        pairPages[pair]!.push({ ...result, figure });
       },
     );
-    report.pairs.push({ ...pair, pages: entries });
   }
+  report.pairs = pairs.map(([a, b], index) => {
+    const pages = pairPages[index]!;
+    return {
+      left: input.groups[a]!.id,
+      right: input.groups[b]!.id,
+      ...summarizePages(pages, input.pages.length),
+      pages,
+    };
+  });
   await writeFile(
     path.join(root, "report.json"),
     JSON.stringify(report, null, 2) + "\n",
@@ -126,12 +128,10 @@ export async function validateOutput(root: string): Promise<Report> {
     JSON.parse((await readAsset("report.json")).toString("utf8")),
   );
   const { groups, pages, pairs } = report;
-  const grid = tileGrid(report.size);
+  const { columns, rows } = pageMetric(report.size);
   requireRelation(
-    report.metric.columns === grid.columns &&
-      report.metric.rows === grid.rows &&
-      report.metric.selectedCount === grid.selectedCount,
-    "tile grid",
+    report.metric.columns === columns && report.metric.rows === rows,
+    "page metric grid",
   );
   const selectedPages = new Set(pages);
   requireRelation(selectedPages.size === pages.length, "duplicate slide");
@@ -193,8 +193,6 @@ export async function validateOutput(root: string): Promise<Report> {
           pair.coverage.selected === pages.length,
         "coverage",
       );
-      let total = 0;
-      let wholePageTotal = 0;
       for (const [n, result] of pair.pages.entries()) {
         requireRelation(
           result.page === shared[n] &&
@@ -202,19 +200,19 @@ export async function validateOutput(root: string): Promise<Report> {
           "comparison image path",
         );
         requireRelation(
-          result.selectedTiles.length === grid.selectedCount &&
-            new Set(result.selectedTiles).size === grid.selectedCount &&
-            result.selectedTiles.every((id) => id < grid.columns * grid.rows),
-          "selected tiles",
+          result.hotspots.every(
+            ({ left, top, right, bottom }) =>
+              left < right &&
+              top < bottom &&
+              right <= report.size.width &&
+              bottom <= report.size.height,
+          ),
+          "hotspot bounds",
         );
-        wholePageTotal += result.wholePageDistance;
-        total += result.distance;
       }
       await mapPages(pair.pages, (result) => verifyPng(result.figure, false));
       requireRelation(
-        pair.distance === (shared.length ? total / shared.length : null) &&
-          pair.wholePageDistance ===
-            (shared.length ? wholePageTotal / shared.length : null),
+        pair.distance === summarizePages(pair.pages, pages.length).distance,
         "mean distance",
       );
     }

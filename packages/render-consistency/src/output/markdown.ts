@@ -3,19 +3,14 @@ import type { PhrasingContent } from "mdast";
 
 import { groupLabel, type Report } from "./model.ts";
 
-export function scores(local: number | null, whole: number | null) {
-  return local === null || whole === null
-    ? "—"
-    : `${local.toFixed(3)} / ${whole.toFixed(3)}`;
+export function formatDistance(distance: number | null) {
+  return distance === null ? "—" : distance.toFixed(3);
 }
 
 export function markdown(report: Report): string {
   const labels = report.groups.map(groupLabel);
   const matrix: PhrasingContent[][] = [
-    [
-      text(`Top ${report.metric.selectedCount} / Whole page (coverage)`),
-      ...labels.map(text),
-    ],
+    [text("Page distance (coverage)"), ...labels.map(text)],
   ];
   for (const group of report.groups) {
     matrix.push([
@@ -26,7 +21,7 @@ export function markdown(report: Report): string {
             (page) => page.status === "ok",
           ).length;
           return text(
-            `${valid ? scores(0, 0) : "—"} (${valid}/${group.pages.length})`,
+            `${formatDistance(valid ? 0 : null)} (${valid}/${group.pages.length})`,
           );
         }
         const pair = report.pairs.find(
@@ -35,7 +30,7 @@ export function markdown(report: Report): string {
             (p.right === group.id && p.left === other.id),
         )!;
         return text(
-          `${scores(pair.distance, pair.wholePageDistance)} (${pair.coverage.compared}/${pair.coverage.selected})`,
+          `${formatDistance(pair.distance)} (${pair.coverage.compared}/${pair.coverage.selected})`,
         );
       }),
     ]);
@@ -68,10 +63,7 @@ export function markdown(report: Report): string {
       ...report.pairs.map((pair) => {
         const result = pair.pages.find((p) => p.page === page);
         return result
-          ? link(
-              scores(result.distance, result.wholePageDistance),
-              result.figure,
-            )
+          ? link(formatDistance(result.distance), result.figure)
           : text("—");
       }),
     ]);

@@ -38,6 +38,18 @@
       "inputs": [],
       "outputs": [],
       "tags": ["quality:light"]
+    },
+    "test": {
+      "dependsOn": ["^typecheck"],
+      "inputs": [],
+      "outputs": [],
+      "tags": ["quality:light"]
+    },
+    "test:dist": {
+      "dependsOn": ["build"],
+      "inputs": [],
+      "outputs": [],
+      "tags": ["quality:heavy"]
     }
   }
 }

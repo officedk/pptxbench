@@ -75,6 +75,14 @@ void test("publishes a suite with page-weighted distances and complete-archive r
   assert.equal(result.status, 0, result.stderr);
   const summary = await readFile(path.join(output, "report.json"), "utf8");
   const report = JSON.parse(summary);
+  assert.deepEqual(report.metric, {
+    id: "sppd-v1",
+    columns: 2,
+    rows: 2,
+    weights: { fineAa: 0.15, orient: 0.45, pyramid: 0.4 },
+    fgNormAlpha: 0.42,
+    poolingExponent: 3,
+  });
   assert.deepEqual(report.source.archives, {
     selected: 2,
     available: 2,
@@ -84,7 +92,6 @@ void test("publishes a suite with page-weighted distances and complete-archive r
   assert.equal(report.source.structure.slides, 4);
   const [copy, optional] = report.groups;
   assert.equal(copy.comparison.distance, 1 / 3);
-  assert.equal(copy.comparison.wholePageDistance, 1 / 3);
   assert.deepEqual(copy.comparison.coverage, { compared: 3, selected: 4 });
   assert.equal(copy.structure.tables, 2);
   assert.deepEqual(copy.paragraphMatch, { matched: 6, original: 6, rate: 1 });
@@ -106,6 +113,7 @@ void test("publishes a suite with page-weighted distances and complete-archive r
   const markdown = await readFile(path.join(output, "README.md"), "utf8");
   assert.match(markdown, /\[A\]\(samples\/1\/README\.md\)/u);
   assert.match(markdown, /1\/2 \(50\.0%\)/u);
+  assert.match(markdown, /0\.3333\s*\|\s*3\/4/u);
   assert.ok(
     (
       await stat(path.join(output, "samples/1/assets/comparisons/1/1.png"))

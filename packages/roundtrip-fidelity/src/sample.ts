@@ -2,12 +2,12 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 import {
-  compareFrame,
+  createFrameComparator,
   decodePng,
   drawComparison,
   matchParagraphs,
   probeOoxml,
-  tileGrid,
+  pageMetric,
   type Capture,
   type InputTree,
 } from "@pptxbench/core";
@@ -17,7 +17,6 @@ import { sampleMarkdown } from "./markdown.ts";
 import {
   averagePages,
   type Group,
-  type PageDistance,
   type Render,
   type SampleReport,
 } from "./report.ts";
@@ -36,7 +35,7 @@ export async function writeSample(
     inputSha256,
     size,
     pages,
-    metric: { id: "top-tile-mean-max-rgb", ...tileGrid(size) },
+    metric: pageMetric(size),
     referenceEngine: {
       name: referenceEngine.name,
       version: referenceEngine.version,
@@ -75,70 +74,74 @@ export async function writeSample(
     return { page, status: "ok", asset };
   }
 
-  const sourceFrames = new Map<number, Uint8Array>();
-  for (const page of pages) {
-    const frame = await readRender(
-      "source",
-      page,
-      referenceEngine.failures?.find((item) => item.page === page)?.reason,
-    );
-    if (frame.status === "ok") sourceFrames.set(page, frame.rgb);
-    report.referenceEngine.renders.push(
-      await saveRender(frame, "source", page),
-    );
-  }
-
-  for (const [index, [id, { failures, ...group }]] of Object.entries(
+  const candidates = [];
+  for (const [index, [id, { failures, ...participant }]] of Object.entries(
     manifest.groups,
   ).entries()) {
     const bytes = files.get(`candidates/${id}/rebuilt.pptx`);
     const inspection = bytes ? await probeOoxml(bytes) : null;
-    const candidateArchive = inspection && {
-      integrity: inspection.integrity,
-      structure: inspection.structure,
+    const group: Group = {
+      id,
+      ...participant,
+      archive: inspection && {
+        integrity: inspection.integrity,
+        structure: inspection.structure,
+      },
+      paragraphMatch:
+        paragraphs && inspection?.paragraphs
+          ? matchParagraphs(paragraphs, inspection.paragraphs)
+          : null,
+      renders: [],
+      comparison: { ...averagePages([], pages.length), pages: [] },
     };
-    const directory = String(index + 1);
-    const renders: Group["renders"] = [];
-    const compared: PageDistance[] = [];
-    for (const page of pages) {
-      const frame = await readRender(
-        id,
+    report.groups.push(group);
+    candidates.push({ group, directory: String(index + 1), failures });
+  }
+
+  for (const page of pages) {
+    const before = await readRender(
+      "source",
+      page,
+      referenceEngine.failures?.find((item) => item.page === page)?.reason,
+    );
+    report.referenceEngine.renders.push(
+      await saveRender(before, "source", page),
+    );
+    const compare = createFrameComparator(size);
+    for (const { group, directory, failures } of candidates) {
+      const after = await readRender(
+        group.id,
         page,
         failures?.find((item) => item.page === page)?.reason ??
           group.conversionFailure,
       );
-      renders.push(await saveRender(frame, directory, page));
-      const before = sourceFrames.get(page);
-      if (!before || frame.status !== "ok") continue;
-      const { differences, ...result } = compareFrame(before, frame.rgb, size);
+      group.renders.push(await saveRender(after, directory, page));
+      if (before.status !== "ok" || after.status !== "ok") continue;
+      const { errorMap, ...result } = compare(before.rgb, after.rgb);
       const figure = `assets/comparisons/${directory}/${page}.png`;
       await save(
         figure,
         await drawComparison({
           title: `${report.sample} — Slide ${page}`,
           size,
-          differences,
+          errorMap,
           ...result,
           left: {
             label: `Original (${referenceEngine.name} ${referenceEngine.version})`,
-            rgb: before,
+            rgb: before.rgb,
           },
-          right: { label: `${group.name} ${group.version}`, rgb: frame.rgb },
+          right: { label: `${group.name} ${group.version}`, rgb: after.rgb },
         }),
       );
-      compared.push({ page, ...result, figure });
+      group.comparison.pages.push({ page, ...result, figure });
     }
-    report.groups.push({
-      id,
-      ...group,
-      archive: candidateArchive,
-      paragraphMatch:
-        paragraphs && inspection?.paragraphs
-          ? matchParagraphs(paragraphs, inspection.paragraphs)
-          : null,
-      renders,
-      comparison: { ...averagePages(compared, pages.length), pages: compared },
-    });
+  }
+  for (const group of report.groups) {
+    const compared = group.comparison.pages;
+    group.comparison = {
+      ...averagePages(compared, pages.length),
+      pages: compared,
+    };
   }
 
   await save(
