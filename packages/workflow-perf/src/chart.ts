@@ -35,18 +35,16 @@ export function formatValue(value: number): string {
 }
 
 function escapeXml(value: string): string {
-  return (
-    value
-      .toWellFormed()
-      // XML 1.0 excludes these characters even when they enter via JSON escapes.
-      .replace(
-        /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/gu,
-        "\ufffd",
-      )
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-  );
+  return value
+    .toWellFormed()
+    .replace(
+      // oxlint-disable-next-line no-control-regex -- XML 1.0 forbids these code points.
+      /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/gu,
+      "\ufffd",
+    )
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 }
 
 function metricPanel(workload: Workload, left: number, metric: Metric): string {
