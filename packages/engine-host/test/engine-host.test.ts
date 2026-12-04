@@ -415,15 +415,26 @@ for (let index = 0; index < args.length; index++) {
 void test("deploy explicitly sends both Windows task configurations and daemon assets", async (context) => {
   const folder = await mkdtemp(join(tmpdir(), "engine-host-deploy-"));
   context.after(() => rm(folder, { recursive: true, force: true }));
-  const executable = join(folder, "ssh");
   const upload = join(folder, "upload.json");
+  const executable = join(folder, "ssh");
   await writeFile(
     executable,
     `#!/usr/bin/env node
+const args = process.argv.slice(2);
+const command = Buffer.from(args.at(-1), "base64").toString("utf16le");
+if (command.includes("GetTempPath")) process.stdout.write(${JSON.stringify("C:\\Example\\Temp\\\n")});
+else if (command.includes("Remove-Item")) process.stdout.write(JSON.stringify({ engines: ["powerpoint", "wps"] }));
+else process.exitCode = 1;
+`,
+    { mode: 0o700 },
+  );
+  await writeFile(
+    join(folder, "scp"),
+    `#!/usr/bin/env node
 const { readFileSync, writeFileSync } = require("node:fs");
-const payload = JSON.parse(readFileSync(0, "utf8"));
-writeFileSync(${JSON.stringify(upload)}, JSON.stringify({ args: process.argv.slice(2), payload }));
-process.stdout.write('{"engines":["powerpoint","wps"]}\\n');
+const args = process.argv.slice(2);
+const payload = JSON.parse(readFileSync(args.at(-2), "utf8"));
+writeFileSync(${JSON.stringify(upload)}, JSON.stringify({ args, payload }));
 `,
     { mode: 0o700 },
   );
@@ -449,7 +460,8 @@ process.stdout.write('{"engines":["powerpoint","wps"]}\\n');
   );
   assert.deepEqual(JSON.parse(stdout), { engines: ["powerpoint", "wps"] });
   const { args, payload } = JSON.parse(await readFile(upload, "utf8"));
-  assert.ok(args.includes("powershell.exe"));
+  assert.ok(args.at(-1).startsWith("example.test:C:/Example/Temp/"));
+  assert.ok(args.includes("User=account"));
   assert.equal(payload.powerpointPort, 52023);
   assert.equal(payload.wpsPort, 52024);
   assert.ok(
