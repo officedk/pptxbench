@@ -9,7 +9,7 @@ import {
   workflowSize,
   type WorkflowRun,
   type WorkflowSample,
-} from "../src/index.ts";
+} from "../src/workflow.ts";
 import { generateAnthropic } from "./anthropic.ts";
 import {
   readImageDescriptions,
