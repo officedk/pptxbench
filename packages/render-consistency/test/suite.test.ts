@@ -75,11 +75,18 @@ void test("a suite compares pages equally across samples and links their offline
   const report = JSON.parse(
     await readFile(path.join(output, "report.json"), "utf8"),
   );
+  assert.deepEqual(report.metric, {
+    id: "sppd-v1",
+    columns: 1,
+    rows: 1,
+    weights: { fineAa: 0.15, orient: 0.45, pyramid: 0.4 },
+    fgNormAlpha: 0.42,
+    poolingExponent: 3,
+  });
   assert.deepEqual(report.pairs[0], {
     left: "a",
     right: "b",
     distance: 1 / 3,
-    wholePageDistance: 1 / 3,
     coverage: { compared: 3, selected: 4 },
   });
   assert.deepEqual(report.pairs[1]?.coverage, { compared: 1, selected: 4 });
@@ -101,7 +108,6 @@ void test("a suite compares pages equally across samples and links their offline
     left: "a",
     right: "b",
     distance: 0.5,
-    wholePageDistance: 0.5,
     coverage: { compared: 2, selected: 3 },
   });
   assert.deepEqual(capabilities.layout[0]?.coverage, {
@@ -112,7 +118,6 @@ void test("a suite compares pages equally across samples and links their offline
     left: "a",
     right: "b",
     distance: null,
-    wholePageDistance: null,
     coverage: { compared: 0, selected: 1 },
   });
   assert.deepEqual(capabilities.table[0]?.coverage, {
@@ -120,8 +125,8 @@ void test("a suite compares pages equally across samples and links their offline
     selected: 0,
   });
   const overview = await readFile(path.join(output, "README.md"), "utf8");
-  assert.ok(overview.includes("0.333 / 0.333 (3/4)"));
-  assert.ok(overview.includes("0.500 / 0.500 (2/3)"));
+  assert.ok(overview.includes("0.333 (3/4)"));
+  assert.ok(overview.includes("0.500 (2/3)"));
   assert.ok(
     overview.includes("text | layout | shape | paint | image | table | chart"),
   );

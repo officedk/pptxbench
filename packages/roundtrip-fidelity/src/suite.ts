@@ -6,6 +6,7 @@ import {
   link,
   readSuiteInputTrees,
   renderMarkdown,
+  suitePageMetric,
   table,
   text,
 } from "@pptxbench/core";
@@ -125,6 +126,7 @@ export async function writeSuite(
   );
   const report = {
     benchmarkVersion,
+    metric: suitePageMetric(samples.map(({ report }) => report.size)),
     inputSha256,
     source,
     groups,
@@ -137,7 +139,6 @@ export async function writeSuite(
         id,
         comparison: {
           distance: comparison.distance,
-          wholePageDistance: comparison.wholePageDistance,
           coverage: comparison.coverage,
         },
       })),
@@ -151,12 +152,11 @@ export async function writeSuite(
       heading("Round-trip fidelity suite", 1),
       heading("Reference render comparison", 2),
       table([
-        ["Group", "Page distance", "Whole-page mean", "Coverage"].map(text),
+        ["Group", "Page distance", "Coverage"].map(text),
         ...groups.map(({ id, comparison }) =>
           [
             id,
             distance(comparison.distance),
-            distance(comparison.wholePageDistance),
             coverage(
               comparison.coverage.compared,
               comparison.coverage.selected,
@@ -175,7 +175,7 @@ export async function writeSuite(
             )?.comparison;
             return text(
               comparison
-                ? `${distance(comparison.distance)} / ${distance(comparison.wholePageDistance)} (${coverage(comparison.coverage.compared, comparison.coverage.selected)})`
+                ? `${distance(comparison.distance)} (${coverage(comparison.coverage.compared, comparison.coverage.selected)})`
                 : `${unavailable} (0/${samples[index]!.report.pages.length})`,
             );
           }),

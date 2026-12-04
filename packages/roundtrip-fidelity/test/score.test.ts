@@ -113,9 +113,22 @@ void test("compares reference-engine exports without scoring missing pages", asy
   const [copy, failed] = report.groups;
   assert.deepEqual(copy.comparison.coverage, { compared: 1, selected: 2 });
   assert.equal(copy.comparison.distance, 1);
-  assert.equal(copy.comparison.wholePageDistance, 1);
-  assert.equal(copy.comparison.pages.length, 1);
-  assert.equal(copy.comparison.pages[0].page, 1);
+  assert.deepEqual(report.metric, {
+    id: "sppd-v1",
+    columns: 2,
+    rows: 2,
+    weights: { fineAa: 0.15, orient: 0.45, pyramid: 0.4 },
+    fgNormAlpha: 0.42,
+    poolingExponent: 3,
+  });
+  assert.deepEqual(copy.comparison.pages, [
+    {
+      page: 1,
+      distance: 1,
+      hotspots: [{ left: 0, top: 0, right: 2, bottom: 2 }],
+      figure: "assets/comparisons/1/1.png",
+    },
+  ]);
   const figurePath = path.join(output, copy.comparison.pages[0].figure);
   const figure = await sharp(figurePath)
     .ensureAlpha()
@@ -128,15 +141,15 @@ void test("compares reference-engine exports without scoring missing pages", asy
     const starts = [20, 396, 772].map((x) => (y * figure.info.width + x) * 4);
     if (
       starts.every((offset, index) =>
-        figure.data
-          .subarray(offset, offset + 8)
-          .equals(
-            Buffer.from(
-              index === 1
-                ? [0, 0, 0, 255, 0, 0, 0, 255]
-                : [255, 255, 255, 255, 255, 255, 255, 255],
-            ),
+        figure.data.subarray(offset, offset + 8).equals(
+          Buffer.from(
+            [
+              [255, 255, 255, 255, 255, 255, 255, 255],
+              [0, 0, 0, 255, 0, 0, 0, 255],
+              [56, 189, 248, 255, 56, 189, 248, 255],
+            ][index]!,
           ),
+        ),
       )
     )
       hasPanels = true;

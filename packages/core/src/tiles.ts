@@ -11,7 +11,7 @@ export function tileGrid({ width, height }: Size) {
     throw new Error("Expected positive integer raster dimensions");
   const columns = Math.min(16, width);
   const rows = Math.min(9, height);
-  return { columns, rows, selectedCount: Math.min(15, columns * rows) };
+  return { columns, rows };
 }
 
 /** Row-major tile IDs and half-open pixel bounds partition even odd-sized canvases. */

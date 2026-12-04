@@ -7,7 +7,7 @@ import { writeSample } from "./output/index.ts";
 import { writeSuite } from "./suite.ts";
 
 export { readInput } from "./input.ts";
-export { compareFrame as comparePage, comparePixels } from "@pptxbench/core";
+export { compareFrame as comparePage } from "@pptxbench/core";
 export { compareGroups } from "./compute.ts";
 export { drawComparison } from "./figure.ts";
 export { validateOutput } from "./output/index.ts";
