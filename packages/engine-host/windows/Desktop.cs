@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 public static class Desktop
 {
@@ -30,6 +31,12 @@ public static class Desktop
     [DllImport("user32.dll")] private static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr window, IntPtr position,
         int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern bool GetCursorPos(out Point point);
+    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+    [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr window, StringBuilder title, int capacity);
@@ -131,6 +138,41 @@ public static class Desktop
         }
         finally { if (attached) AttachThreadInput(current, owner, false); }
     }
+
+    public static void SendKey(byte key, bool control)
+    {
+        const byte Control = 0x11;
+        const uint KeyUp = 2;
+        if (control)
+        {
+            keybd_event(Control, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(30);
+        }
+        try
+        {
+            keybd_event(key, 0, 0, UIntPtr.Zero);
+            Thread.Sleep(50);
+            keybd_event(key, 0, KeyUp, UIntPtr.Zero);
+        }
+        finally { if (control) keybd_event(Control, 0, KeyUp, UIntPtr.Zero); }
+    }
+
+    public static void FocusEditorCanvas(IntPtr window, Rectangle bounds)
+    {
+        var center = new Point(bounds.Left + bounds.Width / 2, bounds.Top + bounds.Height / 2);
+        if (RootWindow(WindowFromPoint(center)) != window) return;
+        Point original;
+        bool restore = GetCursorPos(out original);
+        try
+        {
+            if (!SetCursorPos(center.X, center.Y)) return;
+            mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+            mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+        }
+        finally { if (restore) SetCursorPos(original.X, original.Y); }
+    }
+
+    public static void CloseWindow(IntPtr window) { PostMessage(window, 0x10, IntPtr.Zero, IntPtr.Zero); }
 
     public static Rectangle Bounds(IntPtr window)
     {
