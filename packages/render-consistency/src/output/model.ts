@@ -1,4 +1,4 @@
-import { capabilityTagSchema } from "@pptxbench/core";
+import { capabilityTagSchema, maxHotspots, pageMetric } from "@pptxbench/core";
 import { z } from "zod";
 
 import type { GroupLabel } from "../input.ts";
@@ -13,13 +13,26 @@ const capture = z.discriminatedUnion("status", [
   z.object({ page, status: z.literal("invalid-png") }),
   z.object({ page, status: z.literal("size-mismatch"), actual: size }),
 ]);
+const sppd = pageMetric({ width: 16, height: 9 });
+const hotspot = z.strictObject({
+  left: z.int().nonnegative(),
+  top: z.int().nonnegative(),
+  right: z.int().positive(),
+  bottom: z.int().positive(),
+});
 export const reportSchema = z.strictObject({
   benchmarkVersion: text,
-  metric: z.object({
-    id: z.literal("top-tile-mean-max-rgb"),
-    columns: page,
-    rows: page,
-    selectedCount: page,
+  metric: z.strictObject({
+    id: z.literal(sppd.id),
+    columns: page.max(sppd.columns),
+    rows: page.max(sppd.rows),
+    weights: z.strictObject({
+      fineAa: z.literal(sppd.weights.fineAa),
+      orient: z.literal(sppd.weights.orient),
+      pyramid: z.literal(sppd.weights.pyramid),
+    }),
+    fgNormAlpha: z.literal(sppd.fgNormAlpha),
+    poolingExponent: z.literal(sppd.poolingExponent),
   }),
   inputSha256: z.string().regex(/^[a-f0-9]{64}$/u),
   sample: text,
@@ -42,18 +55,16 @@ export const reportSchema = z.strictObject({
     )
     .min(2),
   pairs: z.array(
-    z.object({
+    z.strictObject({
       left: text,
       right: text,
       distance: distance.nullable(),
-      wholePageDistance: distance.nullable(),
       coverage: z.object({ compared: z.int().nonnegative(), selected: page }),
       pages: z.array(
-        z.object({
+        z.strictObject({
           page,
           distance,
-          wholePageDistance: distance,
-          selectedTiles: z.array(z.int().nonnegative()),
+          hotspots: z.array(hotspot).max(maxHotspots),
           figure: text,
         }),
       ),

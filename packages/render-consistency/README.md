@@ -1,6 +1,6 @@
 # PPTX rendering consistency
 
-Compare how different engines render the same PPTX. The primary score averages the 15 highest-error tiles in a 16 × 9 grid. The report outlines the selected tiles and includes the whole-page mean.
+Compare how different engines render the same PPTX. The SPPD page distance measures perceptible differences in color, edge structure, and placement. The comparison figure shows an Inferno heatmap with outlines around significant hotspots.
 
 ## CLI
 
