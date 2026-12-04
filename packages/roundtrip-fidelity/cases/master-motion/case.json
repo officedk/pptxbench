@@ -1,0 +1,35 @@
+{
+  "case": "Master & Motion",
+  "pages": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "size": {
+    "width": 1280,
+    "height": 720
+  },
+  "groups": {
+    "pptxdk": {
+      "name": "pptxdk",
+      "version": "0.3.1",
+      "note": "Import PPTX, generate React TSX, and build PPTX with pptxdk"
+    },
+    "libreoffice": {
+      "name": "LibreOffice Impress",
+      "version": "7.4.7.2",
+      "note": "Open and resave as PPTX in headless LibreOffice Impress"
+    },
+    "wps": {
+      "name": "WPS Presentation",
+      "version": "12.2.0.23196",
+      "note": "Open and save a PPTX copy in WPS Presentation"
+    }
+  },
+  "referenceEngine": {
+    "name": "PowerPoint",
+    "version": "16.0.17932.21140",
+    "note": "PowerPoint Slide.Export native PNG"
+  }
+}

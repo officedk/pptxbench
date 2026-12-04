@@ -1,0 +1,116 @@
+{
+  "sourceSha256": "af25b452c84107edacf18e097a5a6059c2d475b1194a64128b8380b336ab5f7b",
+  "fonts": [
+    {
+      "fileName": "DarkerGrotesque-SemiBold.ttf",
+      "sha256": "d9c66a8ddf0fadd4948c6486514ee4a6f85cadc39a978137837b8edcd4b4957c",
+      "license": "darkergrotesque.txt"
+    },
+    {
+      "fileName": "Jost-400.ttf",
+      "sha256": "c3143e923ed1ca7bdf27f96c351fbafaebcbd3cf3f4c2d30d03e6c7f98e73d7a",
+      "license": "jost.txt"
+    },
+    {
+      "fileName": "Jost-400-Italic.ttf",
+      "sha256": "7afa7e0147d12c8161f6fc2cb82e92ec331c9063997a49523a722274651fc09f",
+      "license": "jost.txt"
+    },
+    {
+      "fileName": "Jost-500.ttf",
+      "sha256": "d6ff7726ec21576cf2fdac55080b2d43832780fa981f03f0b66d2723a7c1ea09",
+      "license": "jost.txt"
+    },
+    {
+      "fileName": "Jost-700.ttf",
+      "sha256": "3e49280c154002dcbab4344a77ad291d5587d4157b24b5a02341f68cccd24615",
+      "license": "jost.txt"
+    }
+  ],
+  "environments": {
+    "windows": {
+      "powerpoint": {
+        "engine": "powerpoint",
+        "osVersion": "10.0.26200",
+        "version": "16.0.17932.21140",
+        "sessionId": 1,
+        "signature": "Valid",
+        "signer": "Microsoft Corporation",
+        "fonts": [
+          {
+            "fileName": "DarkerGrotesque-SemiBold.ttf",
+            "sha256": "d9c66a8ddf0fadd4948c6486514ee4a6f85cadc39a978137837b8edcd4b4957c"
+          },
+          {
+            "fileName": "Jost-400.ttf",
+            "sha256": "c3143e923ed1ca7bdf27f96c351fbafaebcbd3cf3f4c2d30d03e6c7f98e73d7a"
+          },
+          {
+            "fileName": "Jost-400-Italic.ttf",
+            "sha256": "7afa7e0147d12c8161f6fc2cb82e92ec331c9063997a49523a722274651fc09f"
+          },
+          {
+            "fileName": "Jost-500.ttf",
+            "sha256": "d6ff7726ec21576cf2fdac55080b2d43832780fa981f03f0b66d2723a7c1ea09"
+          },
+          {
+            "fileName": "Jost-700.ttf",
+            "sha256": "3e49280c154002dcbab4344a77ad291d5587d4157b24b5a02341f68cccd24615"
+          }
+        ]
+      },
+      "wps": {
+        "engine": "wps",
+        "osVersion": "10.0.26200",
+        "version": "12.2.0.23196",
+        "sessionId": 1,
+        "signature": "Valid",
+        "signer": "Zhuhai Kingsoft Office Software Co., Ltd.",
+        "fonts": [
+          {
+            "fileName": "DarkerGrotesque-SemiBold.ttf",
+            "sha256": "d9c66a8ddf0fadd4948c6486514ee4a6f85cadc39a978137837b8edcd4b4957c"
+          },
+          {
+            "fileName": "Jost-400.ttf",
+            "sha256": "c3143e923ed1ca7bdf27f96c351fbafaebcbd3cf3f4c2d30d03e6c7f98e73d7a"
+          },
+          {
+            "fileName": "Jost-400-Italic.ttf",
+            "sha256": "7afa7e0147d12c8161f6fc2cb82e92ec331c9063997a49523a722274651fc09f"
+          },
+          {
+            "fileName": "Jost-500.ttf",
+            "sha256": "d6ff7726ec21576cf2fdac55080b2d43832780fa981f03f0b66d2723a7c1ea09"
+          },
+          {
+            "fileName": "Jost-700.ttf",
+            "sha256": "3e49280c154002dcbab4344a77ad291d5587d4157b24b5a02341f68cccd24615"
+          }
+        ]
+      }
+    },
+    "libreoffice": {
+      "collectorImageId": "sha256:e3d26c2720943e5fb0d86c0a8b8793a3539a5a9cde78aadaa5157d804cc57ecc",
+      "os": "Debian 12.15",
+      "kernel": "6.8.0-139-generic",
+      "architecture": "x86_64",
+      "nodeVersion": "v26.13.1",
+      "libreofficeVersion": "LibreOffice 7.4.7.2 40(Build:2)",
+      "fontconfigVersion": "fontconfig version 2.14.1"
+    },
+    "pptxdk": {
+      "artifactSha256": "8e99bb7fc24505f5e4450f89f0b42a4d992b5a6e9bea69b7457d8c15fc0ae58c",
+      "revision": "f8d00dd9409db7f3937a29f538d682d123ee36c6",
+      "runtimeLockSha256": "66df1b2c4adf6103e1245a6d39d45e3d220b4af839704b66bf560083fe6fc7a2",
+      "nodeVersion": "26.13.1",
+      "platform": "linux",
+      "kernel": "6.8.0-139-generic",
+      "architecture": "x64"
+    }
+  },
+  "pptxdkDiagnostics": {
+    "import": [],
+    "placeholders": []
+  }
+}
