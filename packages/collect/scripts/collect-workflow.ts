@@ -32,7 +32,6 @@ async function run(): Promise<void> {
   const { values } = parseArgs({
     options: {
       pptxdk: { type: "string" },
-      validator: { type: "string" },
       output: { type: "string" },
       "base-image": { type: "string" },
       "pptxdk-revision": { type: "string" },
@@ -40,11 +39,11 @@ async function run(): Promise<void> {
       help: { type: "boolean" },
     },
   });
-  const { pptxdk, validator, output } = values;
-  if (values.help || !pptxdk || !validator || !output) {
+  const { pptxdk, output } = values;
+  if (values.help || !pptxdk || !output) {
     console.log(
       [
-        "Usage: workflow-perf --pptxdk <tgz-or-dir> --validator <tgz-or-dir> --output <new-dir>",
+        "Usage: workflow-perf --pptxdk <tgz-or-dir> --output <new-dir>",
         "       [--base-image <local-image>] [--pptxdk-revision <commit>] [--runtime-lock <file>]",
       ].join("\n"),
     );
@@ -73,10 +72,6 @@ async function run(): Promise<void> {
     const sdkSha = await putArtifact(
       pptxdk,
       join(artifactDirectory, "pptxdk.tgz"),
-    );
-    const validatorSha = await putArtifact(
-      validator,
-      join(artifactDirectory, "validation.tgz"),
     );
     const suppliedLock = values["runtime-lock"];
     if (suppliedLock)
@@ -145,8 +140,6 @@ async function run(): Promise<void> {
       `PPTXBENCH_COLLECTOR_IMAGE_ID=${measuredId}`,
       "--env",
       `PPTXBENCH_PPTXDK_SHA256=${sdkSha}`,
-      "--env",
-      `PPTXBENCH_VALIDATION_SHA256=${validatorSha}`,
       "--env",
       `PPTXBENCH_PPTXDK_REVISION=${values["pptxdk-revision"] ?? ""}`,
       measured,
