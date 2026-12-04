@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
+import { probeOoxml } from "@pptxbench/core";
 import { compare } from "@pptxbench/roundtrip-fidelity";
 import sharp from "sharp";
 
@@ -225,6 +226,26 @@ void test("excludes stale PNGs for declared conversion and page export failures"
     assert.deepEqual(group.comparison.coverage, { compared: 0, selected: 2 });
     assert.equal(group.comparison.distance, null);
   }
+});
+
+void test("validates OPC media types with token and quoted parameters", async () => {
+  const observed = [];
+  for (const contentType of [
+    "image/png; profile=srgb",
+    "image/png ; profile=srgb; label=&quot;café \\&quot;display\\&quot;&quot;",
+    "image/png?",
+    "image/png; profile=",
+    "image/png; label=&quot;★&quot;",
+  ]) {
+    const parts = fixtureParts();
+    parts["[Content_Types].xml"] = parts["[Content_Types].xml"]!.replace(
+      'ContentType="image/png"',
+      `ContentType="${contentType}"`,
+    );
+    const { integrity } = await probeOoxml(zipParts(parts));
+    observed.push(integrity.contentTypes);
+  }
+  assert.deepEqual(observed, [true, true, false, false, false]);
 });
 
 void test("reveals flattening, dangling relationships, and damaged archives independently of raster differences", async (t) => {
