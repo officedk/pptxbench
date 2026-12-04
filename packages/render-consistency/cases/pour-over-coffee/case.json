@@ -1,6 +1,17 @@
 {
-  "case": "Pour-over coffee",
-  "pages": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  "case": "Pour-over Coffee",
+  "pages": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
   "size": {
     "width": 1280,
     "height": 720
@@ -8,16 +19,23 @@
   "groups": {
     "powerpoint": {
       "name": "PowerPoint",
-      "version": "16.0.17932.21140"
+      "version": "16.0.17932.21140",
+      "note": "PowerPoint Slide.Export native PNG"
     },
     "wps": {
       "name": "WPS Presentation",
       "version": "12.2.0.23196",
-      "note": "Slide PDF rasterized with MuPDF.js 1.28.6 at 96 dpi (DeviceRGB)."
+      "note": "WPS vector PDF rendered with MuPDF.js 1.28.6 to sRGB PNG"
+    },
+    "libreoffice": {
+      "name": "LibreOffice Impress",
+      "version": "7.4.7.2",
+      "note": "LibreOffice Impress vector PDF rendered with MuPDF.js 1.28.6 to sRGB PNG"
     },
     "pptxdk": {
-      "name": "pptxdk (import → preview)",
-      "version": "0.2.0 (eaa057592ca6)"
+      "name": "pptxdk",
+      "version": "0.3.1",
+      "note": "pptxdk PPTX import and native PNG preview at 96 DPI"
     }
   }
 }
