@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -14,7 +14,11 @@ import { compare } from "@pptxbench/render-consistency";
 import { compare as compareRoundtrip } from "@pptxbench/roundtrip-fidelity";
 import { strToU8, zipSync } from "fflate";
 
-const font = { fileName: "Audit.ttf", sha256: "a".repeat(64) };
+const fontBytes = Buffer.from("abc");
+const font = {
+  fileName: "Audit.ttf",
+  sha256: "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+};
 const license = Buffer.from("An example font license");
 const pptx = Buffer.from("Source presentation");
 const png = Buffer.from(
@@ -28,7 +32,7 @@ const input: PresentationCase = {
   pages: [{ page: 3, tags: ["text", "layout"] }],
   size: { width: 1, height: 1 },
   windowsVersions: { os: "10.0.26200", powerpoint: "16.0.1", wps: "12.2.1" },
-  fonts: [{ ...font, license: "OFL.txt" }],
+  fonts: [{ fileName: font.fileName, bytes: fontBytes, license: "OFL.txt" }],
   licenses: { "OFL.txt": license },
 };
 
@@ -49,7 +53,11 @@ void test("collects tagged render captures from four hosts and scores the input 
   const hosts: PresentationHosts = {
     windows: {
       preflight(engine, requirements) {
-        assert.deepEqual(requirements.fonts, [font]);
+        assert.deepEqual(requirements, {
+          osVersion: input.windowsVersions.os,
+          version: input.windowsVersions[engine],
+          fonts: [font],
+        });
         checked.add(engine);
         return Promise.resolve({
           engine,
@@ -75,7 +83,6 @@ void test("collects tagged render captures from four hosts and scores the input 
     },
     libreoffice: {
       version: "7.4.7.2",
-      environment: { image: "mock-image" },
       exportSlides: (request) => exportSlides(request, "Loose PDF sample"),
       saveAs: () => {
         throw new Error("Unexpected saveAs");
@@ -83,7 +90,6 @@ void test("collects tagged render captures from four hosts and scores the input 
     },
     pptxdk: {
       version: "0.3.1",
-      environment: { artifactSha256: "b".repeat(64) },
       exportSlides: (request) => exportSlides(request, "Direct preview sample"),
       rebuild: () => {
         throw new Error("Unexpected rebuild");
@@ -128,16 +134,9 @@ void test("collects tagged render captures from four hosts and scores the input 
     await readFile(join(collected, "licenses", "OFL.txt")),
     license,
   );
-  const evidence = JSON.parse(
-    await readFile(join(collected, "collection.json"), "utf8"),
-  );
-  assert.deepEqual(evidence.fonts, input.fonts);
-  assert.equal(
-    evidence.environments.windows.powerpoint.osVersion,
-    "10.0.26200",
-  );
-  assert.equal(evidence.environments.libreoffice.image, "mock-image");
-  assert.equal(evidence.environments.pptxdk.artifactSha256, "b".repeat(64));
+  await assert.rejects(stat(join(collected, "collection.json")), {
+    code: "ENOENT",
+  });
 });
 
 function presentation(text: string): Uint8Array {
@@ -227,7 +226,6 @@ void test("scores the three rebuilt documents using PowerPoint captures and inde
     },
     libreoffice: {
       version: "7.4.7.2",
-      environment: {},
       exportSlides: () => {
         throw new Error("Unexpected LibreOffice rendering");
       },
@@ -238,16 +236,12 @@ void test("scores the three rebuilt documents using PowerPoint captures and inde
     },
     pptxdk: {
       version: "0.3.1",
-      environment: {},
       exportSlides: () => {
         throw new Error("Unexpected SDK rendering");
       },
       rebuild(pptx) {
         assert.equal(pptx, source);
-        return Promise.resolve({
-          pptx: candidates.pptxdk,
-          diagnostics: [{ message: "Preserve the build diagnostics" }],
-        });
+        return Promise.resolve({ pptx: candidates.pptxdk });
       },
     },
   };
@@ -293,10 +287,7 @@ void test("scores the three rebuilt documents using PowerPoint captures and inde
       Buffer.from(candidates[group.id as keyof typeof candidates]),
     );
   }
-  const evidence = JSON.parse(
-    await readFile(join(collected, "collection.json"), "utf8"),
-  );
-  assert.deepEqual(evidence.pptxdkDiagnostics, [
-    { message: "Preserve the build diagnostics" },
-  ]);
+  await assert.rejects(stat(join(collected, "collection.json")), {
+    code: "ENOENT",
+  });
 });

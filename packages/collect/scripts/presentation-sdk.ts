@@ -1,8 +1,6 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { arch, platform, release } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -12,7 +10,6 @@ import sharp from "sharp";
 import { z } from "zod";
 
 import type { PresentationHosts } from "../src/index.ts";
-import { putArtifact } from "./local-artifact.ts";
 
 const exec = promisify(execFile);
 const packageManifest = z.object({
@@ -25,7 +22,6 @@ const codegenerated = z.object({
   variant: z.literal("generated"),
   data: z.object({
     entry: z.string().min(1),
-    diagnostics: z.array(z.unknown()),
   }),
 });
 
@@ -36,7 +32,6 @@ type SdkResolution = {
 type SdkNode = {
   importPptxFile(path: string): Promise<{
     document: unknown;
-    report: { diagnostics: readonly unknown[] };
   }>;
   resolve(
     document: unknown,
@@ -50,7 +45,6 @@ type SdkNode = {
       page: number;
       png?: Uint8Array;
       errors: readonly unknown[];
-      placeholders: readonly unknown[];
     }[];
   }>;
 };
@@ -60,13 +54,11 @@ type SdkNode = {
 export async function prepareSdk(
   staging: string,
   artifact: string,
-  revision: string | undefined,
   embedFonts: boolean,
-  runtimeLock?: string,
 ): Promise<PresentationHosts["pptxdk"]> {
   await mkdir(staging);
   const stagedArtifact = join(staging, "pptxdk.tgz");
-  const artifactSha256 = await putArtifact(artifact, stagedArtifact);
+  await copyFile(artifact, stagedArtifact);
   await writeFile(
     join(staging, "package.json"),
     JSON.stringify({
@@ -76,20 +68,11 @@ export async function prepareSdk(
       dependencies: { "@officedk/pptxdk": "file:pptxdk.tgz" },
     }) + "\n",
   );
-  if (runtimeLock)
-    await copyFile(resolve(runtimeLock), join(staging, "package-lock.json"));
   await exec(
     "npm",
-    [
-      runtimeLock ? "ci" : "install",
-      "--omit=dev",
-      "--no-audit",
-      "--no-fund",
-      "--prefer-offline",
-    ],
+    ["install", "--omit=dev", "--no-audit", "--no-fund", "--prefer-offline"],
     { cwd: staging },
   );
-  const lock = await readFile(join(staging, "package-lock.json"));
   const packageDir = join(staging, "node_modules", "@officedk", "pptxdk");
   const { version, bin } = packageManifest.parse(
     JSON.parse(await readFile(join(packageDir, "package.json"), "utf8")),
@@ -102,15 +85,6 @@ export async function prepareSdk(
 
   return {
     version,
-    environment: {
-      artifactSha256,
-      ...(revision ? { revision } : {}),
-      runtimeLockSha256: createHash("sha256").update(lock).digest("hex"),
-      nodeVersion: process.versions.node,
-      platform: platform(),
-      kernel: release(),
-      architecture: arch(),
-    },
     async exportSlides({ pptx, width, height, pages }) {
       await writeFile(source, pptx);
       const imported = await sdk.importPptxFile(source);
@@ -128,9 +102,6 @@ export async function prepareSdk(
         dpi,
         ...(pages === undefined ? {} : { pages }),
       });
-      const placeholders = preview.pages.flatMap(({ page, placeholders }) =>
-        placeholders.map((placeholder) => ({ page, placeholder })),
-      );
       const slides = [];
       let resized = false;
       for (const { page, png, errors } of preview.pages) {
@@ -156,7 +127,6 @@ export async function prepareSdk(
       return {
         slides,
         exportDescription: `pptxdk PPTX import and native PNG preview at ${dpi} DPI${resized ? `, resized to ${width} × ${height} pixels with Sharp` : ""}`,
-        diagnostics: { import: imported.report.diagnostics, placeholders },
       };
     },
     async rebuild(pptx) {
@@ -197,7 +167,7 @@ export async function prepareSdk(
         ],
         { cwd: staging, maxBuffer: 8 * 1024 * 1024 },
       );
-      return { pptx: await readFile(rebuilt), diagnostics: data.diagnostics };
+      return { pptx: await readFile(rebuilt) };
     },
   };
 }

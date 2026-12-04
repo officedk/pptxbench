@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
@@ -29,7 +30,7 @@ const fontconfig = `<?xml version="1.0"?>
 </fontconfig>
 `;
 
-type Font = { fileName: string; sha256: string; bytes: Uint8Array };
+type Font = { fileName: string; bytes: Uint8Array };
 
 /** Use an isolated font set and the deployed engine-host CLI from the same
  * package build used outside Docker. Docker transfers files from the client. */
@@ -80,7 +81,8 @@ export async function startLibreOffice(
       throw new Error(
         "The LibreOffice font collection differs from the case font set",
       );
-    for (const [index, { fileName, sha256 }] of fonts.entries()) {
+    for (const [index, { fileName, bytes }] of fonts.entries()) {
+      const sha256 = createHash("sha256").update(bytes).digest("hex");
       const checksum = await run("sha256sum", expectedPaths[index]!);
       if (checksum.split(/\s/u, 1)[0] !== sha256)
         throw new Error(
@@ -88,25 +90,7 @@ export async function startLibreOffice(
         );
     }
 
-    const [
-      banner,
-      fontconfigVersion,
-      os,
-      kernel,
-      architecture,
-      nodeVersion,
-      collectorImageId,
-    ] = await Promise.all([
-      run("soffice", "--version"),
-      exec("docker", ["exec", container, "fc-list", "--version"]).then(
-        ({ stdout, stderr }) => (stdout || stderr).trim(),
-      ),
-      run("cat", "/etc/debian_version"),
-      run("uname", "-r"),
-      run("uname", "-m"),
-      run("node", "--version"),
-      docker(["inspect", "--format", "{{.Image}}", container]),
-    ]);
+    const banner = await run("soffice", "--version");
     const version = /^LibreOffice (\S+)/u.exec(banner)?.[1];
     if (version !== expectedVersion)
       throw new Error(
@@ -132,15 +116,6 @@ export async function startLibreOffice(
 
     return {
       version,
-      environment: {
-        collectorImageId,
-        os: `Debian ${os}`,
-        kernel,
-        architecture,
-        nodeVersion,
-        libreofficeVersion: banner,
-        fontconfigVersion,
-      },
       dispose,
       async exportSlides({ pptx, width, height, pages }) {
         await upload(pptx);

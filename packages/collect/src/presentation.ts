@@ -12,7 +12,6 @@ import {
 import type {
   EngineHost,
   ExportSlidesRequest,
-  RequiredFont,
   SlideExport,
 } from "@pptxbench/engine-host";
 import type { z } from "zod";
@@ -23,16 +22,13 @@ export type PresentationCase = {
   pages: z.input<typeof selectedPagesSchema>;
   size: z.input<typeof sizeSchema>;
   windowsVersions: { os: string; powerpoint: string; wps: string };
-  fonts: readonly (RequiredFont & { license: string })[];
+  fonts: readonly { fileName: string; bytes: Uint8Array; license: string }[];
   licenses: Readonly<Record<string, Uint8Array>>;
 };
 
 type RenderHost = {
   version: string;
-  environment: Record<string, string>;
-  exportSlides(
-    request: ExportSlidesRequest,
-  ): Promise<SlideExport & { diagnostics?: unknown }>;
+  exportSlides(request: ExportSlidesRequest): Promise<SlideExport>;
 };
 
 export type PresentationHosts = {
@@ -44,9 +40,7 @@ export type PresentationHosts = {
     saveAs(source: Uint8Array): Promise<Uint8Array>;
   };
   pptxdk: RenderHost & {
-    rebuild(
-      source: Uint8Array,
-    ): Promise<{ pptx: Uint8Array; diagnostics?: unknown }>;
+    rebuild(source: Uint8Array): Promise<{ pptx: Uint8Array }>;
   };
 };
 
@@ -125,7 +119,7 @@ async function collectRenders(
     version: pptxdk.version,
     note: await writeCaptures(staging, "pptxdk", request, sdkExport),
   };
-  return { groups, diagnostics: sdkExport.diagnostics };
+  return { groups };
 }
 
 async function resaveInWps(
@@ -184,7 +178,7 @@ async function collectRoundtrip(
   await collectCandidate("pptxdk", built.pptx);
   await collectCandidate("libreoffice", await libreoffice.saveAs(request.pptx));
   await collectCandidate("wps", await resaveInWps(windows, request.pptx));
-  return { groups, referenceEngine, diagnostics: built.diagnostics };
+  return { groups, referenceEngine };
 }
 
 /** Collect one sample in the offline scorer's input format. Desktop font
@@ -210,16 +204,14 @@ export async function collectPresentation(
     groupKeySchema.parse(name);
     if (!bytes.length) throw new Error(`Empty font license: ${name}`);
   }
-  const fonts = sample.fonts.map(({ fileName, sha256, license }) => {
+  const fonts = sample.fonts.map(({ fileName, bytes, license }) => {
     groupKeySchema.parse(fileName);
-    if (
-      !/^[\da-f]{64}$/iu.test(sha256) ||
-      !Object.hasOwn(sample.licenses, license)
-    )
-      throw new Error(
-        `Expected a SHA-256 digest and a license for ${fileName}`,
-      );
-    return { fileName, sha256 };
+    if (!bytes.length || !Object.hasOwn(sample.licenses, license))
+      throw new Error(`Expected font bytes and a license for ${fileName}`);
+    return {
+      fileName,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+    };
   });
   if (
     new Set(fonts.map(({ fileName }) => fileName.toLowerCase())).size !==
@@ -227,26 +219,15 @@ export async function collectPresentation(
   )
     throw new Error("Duplicate required font file name");
 
-  const { windows, libreoffice, pptxdk } = hosts;
-  const preflight = {} as Record<
-    (typeof windowsEngines)[number],
-    Awaited<ReturnType<EngineHost["preflight"]>>
-  >;
-  for (const engine of windowsEngines) {
-    preflight[engine] = await windows.preflight(engine, {
+  const preflight = (engine: keyof WindowsVersion) =>
+    hosts.windows.preflight(engine, {
       osVersion: sample.windowsVersions.os,
       version: sample.windowsVersions[engine],
       fonts,
     });
-  }
-  const metadata = {
-    sourceSha256: createHash("sha256").update(sample.pptx).digest("hex"),
-    fonts: sample.fonts,
-    environments: {
-      windows: preflight,
-      libreoffice: libreoffice.environment,
-      pptxdk: pptxdk.environment,
-    },
+  const versions = {
+    powerpoint: (await preflight("powerpoint")).version,
+    wps: (await preflight("wps")).version,
   };
   const manifest = { case: sample.name, pages, size };
   const request = {
@@ -266,18 +247,10 @@ export async function collectPresentation(
     for (const [name, bytes] of Object.entries(sample.licenses))
       await writeFile(join(licenses, name), bytes);
 
-    const versions = {
-      powerpoint: preflight.powerpoint.version,
-      wps: preflight.wps.version,
-    };
-    const { diagnostics, ...result } =
+    const result =
       benchmark === "render-consistency"
         ? await collectRenders(staging, request, hosts, versions)
         : await collectRoundtrip(staging, request, hosts, versions);
-    await writeJson(join(staging, "collection.json"), {
-      ...metadata,
-      pptxdkDiagnostics: diagnostics,
-    });
     await writeJson(join(staging, "case.json"), { ...manifest, ...result });
     await rename(staging, destination);
   } finally {

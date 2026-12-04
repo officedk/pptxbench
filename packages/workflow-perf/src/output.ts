@@ -52,7 +52,6 @@ function reportSummary(report: WorkflowReport): Root {
         ["Memory (bytes)", String(env.memoryBytes)],
         ["Operating system", env.os],
         ["Kernel", env.kernel],
-        ["Container image", env.containerImageDigest],
       ]),
       reportTable([["Tool", "Version"], ...Object.entries(env.toolVersions)]),
       reportTable([

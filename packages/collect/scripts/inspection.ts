@@ -104,29 +104,9 @@ export async function sdkSummary(archive: Uint8Array): Promise<SlideSummary[]> {
   const { importPptx } = (await import(sdkEntry)) as {
     importPptx: (bytes: Uint8Array) => Promise<{
       document: ImportedNode;
-      report: {
-        diagnostics: readonly {
-          code: string;
-          disposition: string;
-          localName?: string;
-          location: { part: string; xpath?: string };
-        }[];
-      };
     }>;
   };
-  const { document, report } = await importPptx(archive);
-  // The public importer can omit grouped tables and charts from the document.
-  const omittedFrame = report.diagnostics.find(
-    ({ code, disposition, localName, location }) =>
-      code === "unsupported-mechanism" &&
-      disposition === "omitted" &&
-      localName === "graphicFrame" &&
-      /\/p:grpSp(?:\/|\[)/u.test(location.xpath ?? ""),
-  );
-  if (omittedFrame) {
-    const { part, xpath } = omittedFrame.location;
-    throw new Error(`Unable to inspect a graphic frame in ${part} at ${xpath}`);
-  }
+  const { document } = await importPptx(archive);
   const descriptions = await readImageDescriptions(archive);
   return children(document)
     .filter(({ kind }) => kind === "slide")

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -18,7 +18,6 @@ const environment = {
   memoryBytes: 8_000_000_000,
   os: "Debian 12",
   kernel: "6.1.0",
-  containerImageDigest: `sha256:${"a".repeat(64)}`,
   toolVersions: { node: "26.13.1" },
 };
 
@@ -85,7 +84,7 @@ async function sampleWorkflow(run: WorkflowRun, markdown: string) {
   }));
 }
 
-void test("starts collection with a public SDK artifact and an output path", async (t) => {
+void test("rejects an output directory that already exists", async (t) => {
   const output = await mkdtemp(join(tmpdir(), "pptxbench-collect-existing-"));
   t.after(() => rm(output, { recursive: true, force: true }));
   const cli = fileURLToPath(
@@ -101,6 +100,110 @@ void test("starts collection with a public SDK artifact and an output path", asy
     result.stderr.includes(`Output already exists: ${output}`),
     result.stderr || result.stdout,
   );
+});
+
+void test("rejects non-tarball SDK inputs before starting collection", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "pptxbench-collect-artifact-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const directory = join(root, "sdk-directory.tgz");
+  const file = join(root, "sdk.zip");
+  await mkdir(directory);
+  await writeFile(file, "Not a .tgz archive");
+
+  for (const artifact of [directory, file]) {
+    for (const [script, args] of [
+      ["collect-workflow.ts", []],
+      [
+        "collect-presentation.ts",
+        [
+          "--benchmark",
+          "render-consistency",
+          "--case",
+          join(root, "unused-plan.json"),
+          "--libreoffice-image",
+          "unused-image",
+          "--engine-host",
+          root,
+        ],
+      ],
+    ] as const) {
+      const cli = fileURLToPath(
+        new URL(`../scripts/${script}`, import.meta.url),
+      );
+      const output = join(root, "input");
+      const result = spawnSync(
+        process.execPath,
+        [
+          ...process.execArgv,
+          cli,
+          "--pptxdk",
+          artifact,
+          "--output",
+          output,
+          ...args,
+        ],
+        { encoding: "utf8" },
+      );
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /Expected a \.tgz artifact:/u);
+      await assert.rejects(stat(output), { code: "ENOENT" });
+    }
+  }
+});
+
+void test("passes the original SDK archive to the workflow container build", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "pptxbench-collect-tarball-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const pkg = join(root, "package");
+  const bin = join(root, "bin");
+  await mkdir(pkg);
+  await mkdir(bin);
+  await writeFile(
+    join(pkg, "package.json"),
+    JSON.stringify({ name: "@officedk/pptxdk", version: "0.0.1" }),
+  );
+  const archive = join(root, "example-sdk.tgz");
+  execFileSync("tar", ["-czf", archive, "-C", root, "package"]);
+
+  await writeFile(
+    join(bin, "docker"),
+    `#!/usr/bin/env node
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+if (process.argv[2] === "build") {
+  const staged = readFileSync(join(process.argv.at(-1), "artifacts", "pptxdk.tgz"));
+  const original = readFileSync(${JSON.stringify(archive)});
+  if (!staged.equals(original)) throw new Error("Expected the original SDK archive");
+  console.error("SDK archive received by Docker");
+  process.exitCode = 73;
+}
+`,
+    { mode: 0o755 },
+  );
+  const cli = fileURLToPath(
+    new URL("../scripts/collect-workflow.ts", import.meta.url),
+  );
+  const output = join(root, "input");
+  const result = spawnSync(
+    process.execPath,
+    [
+      ...process.execArgv,
+      cli,
+      "--pptxdk",
+      archive,
+      "--output",
+      output,
+      "--base-image",
+      "unused-image",
+    ],
+    {
+      encoding: "utf8",
+      env: { ...process.env, PATH: bin + delimiter + process.env.PATH },
+    },
+  );
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /SDK archive received by Docker/u);
+  await assert.rejects(stat(output), { code: "ENOENT" });
 });
 
 void test("collects all workload sizes and startup modes into a scoreable input package", async (t) => {
