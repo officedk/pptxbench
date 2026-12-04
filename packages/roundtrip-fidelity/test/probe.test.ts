@@ -172,6 +172,222 @@ void test("resolves the actual scripts of text runs through the theme and placeh
   );
 });
 
+function singleSlideParts() {
+  const parts = fixtureParts();
+  parts["pkg/deck.xml"] = parts["pkg/deck.xml"]!.replace(
+    '<p:sldId id="257" r:id="r2"/>',
+    "",
+  );
+  return parts;
+}
+
+function addPresentationTheme(parts: Record<string, string>, fonts: string) {
+  parts["[Content_Types].xml"] = parts["[Content_Types].xml"]!.replace(
+    "</Types>",
+    '<Override PartName="/pkg/theme.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/></Types>',
+  );
+  parts["pkg/_rels/deck.xml.rels"] = parts["pkg/_rels/deck.xml.rels"]!.replace(
+    "</Relationships>",
+    `<Relationship Id="theme" Type="${r}/theme" Target="theme.xml"/></Relationships>`,
+  );
+  parts["pkg/theme.xml"] =
+    `<a:theme xmlns:a="${a}"><a:themeElements><a:fontScheme name="Fixture">
+    ${fonts}</a:fontScheme></a:themeElements></a:theme>`;
+}
+
+void test("keeps Han text in its declared language when it includes shared punctuation", async () => {
+  const probeRun = async (text: string, family: string, lang = "zh-CN") => {
+    const parts = singleSlideParts();
+    addPresentationTheme(
+      parts,
+      `<a:minorFont><a:ea typeface=""/><a:font script="Hans" typeface="${family}"/>
+        <a:font script="Jpan" typeface="Japanese"/></a:minorFont>`,
+    );
+    parts["pkg/slides/a.xml"] =
+      `<p:sld xmlns:p="${p}" xmlns:a="${a}"><p:cSld><p:spTree><p:sp><p:txBody>
+      <a:p><a:r><a:rPr lang="${lang}"/><a:t>${text}</a:t></a:r></a:p>
+      </p:txBody></p:sp></p:spTree></p:cSld></p:sld>`;
+    const { integrity, slideDetails } = await probeOoxml(zipParts(parts));
+    assert.equal(integrity.complete, true);
+    assert.ok(slideDetails);
+    return slideDetails;
+  };
+
+  const plain = await probeRun("中文", "Chinese");
+  const punctuated = await probeRun("中文。", "Chinese");
+  const modified = await probeRun("中文。", "Other Chinese");
+  assert.deepEqual(matchFontSelections(punctuated, modified), {
+    matched: 0,
+    original: 1,
+    rate: 0,
+  });
+  assert.deepEqual(plain[0]?.fonts, [{ script: "ea", family: "Chinese" }]);
+  assert.deepEqual(punctuated[0]?.fonts, plain[0]?.fonts);
+  const prolonged = await probeRun("ー", "Chinese", "ja-JP");
+  assert.deepEqual(prolonged[0]?.fonts, [{ script: "ea", family: "Japanese" }]);
+});
+
+void test("uses the shape theme font before presentation defaults", async () => {
+  const parts = singleSlideParts();
+  parts["pkg/deck.xml"] = parts["pkg/deck.xml"]!.replace(
+    '<d:defRPr><d:latin typeface="Fixture Latin"/>',
+    '<d:defRPr lang="zh-TW"><d:latin typeface="Fixture Latin"/><d:ea typeface="Fixture East Asian"/>',
+  );
+  addPresentationTheme(
+    parts,
+    `<a:majorFont><a:latin typeface="Major Latin"/><a:ea typeface=""/>
+      <a:font script="Hant" typeface="Traditional Chinese"/>
+      <a:font script="Hans" typeface="Simplified Chinese"/>
+    </a:majorFont>
+    <a:minorFont><a:latin typeface="Minor Latin"/></a:minorFont>`,
+  );
+  const probeShape = async (
+    reference?: "major" | "minor",
+    runFamily?: string,
+    text = "Title",
+  ) => {
+    const style = reference
+      ? `<p:style><a:fontRef idx="${reference}"/></p:style>`
+      : "";
+    const runStyle = runFamily
+      ? `<a:rPr><a:latin typeface="${runFamily}"/></a:rPr>`
+      : "";
+    parts["pkg/slides/a.xml"] =
+      `<p:sld xmlns:p="${p}" xmlns:a="${a}"><p:cSld><p:spTree><p:sp>
+      ${style}<p:txBody><a:p><a:r>${runStyle}<a:t>${text}</a:t></a:r></a:p></p:txBody>
+      </p:sp></p:spTree></p:cSld></p:sld>`;
+    const { integrity, slideDetails } = await probeOoxml(zipParts(parts));
+    assert.equal(integrity.complete, true);
+    assert.ok(slideDetails);
+    return slideDetails;
+  };
+  const major = await probeShape("major");
+  const minor = await probeShape("minor");
+  assert.deepEqual(matchFontSelections(major, minor), {
+    matched: 0,
+    original: 1,
+    rate: 0,
+  });
+  assert.deepEqual(major[0]?.fonts, [
+    { script: "latin", family: "Major Latin" },
+  ]);
+  assert.deepEqual(minor[0]?.fonts, [
+    { script: "latin", family: "Minor Latin" },
+  ]);
+  const defaults = await probeShape();
+  assert.deepEqual(defaults[0]?.fonts, [
+    { script: "latin", family: "Fixture Latin" },
+  ]);
+  const runFont = await probeShape("major", "Run Latin");
+  assert.deepEqual(runFont[0]?.fonts, [
+    { script: "latin", family: "Run Latin" },
+  ]);
+  const han = await probeShape("major", undefined, "漢字");
+  assert.deepEqual(han[0]?.fonts, [
+    { script: "ea", family: "Traditional Chinese" },
+  ]);
+});
+
+void test("matches fonts only from the selected markup compatibility content", async () => {
+  const parts = singleSlideParts();
+  const run = (family: string, value: string) =>
+    `<a:r><a:rPr><a:latin typeface="${family}"/></a:rPr><a:t>${value}</a:t></a:r>`;
+  const alternatives = (choice: string, fallback: string) =>
+    `<mc:AlternateContent><mc:Choice Requires="a">${choice}</mc:Choice>
+    <mc:Fallback>${fallback}</mc:Fallback></mc:AlternateContent>`;
+  const probeRun = async (family: string, wrapParagraph: boolean) => {
+    const choice = run(family, "Selected text");
+    const fallback = run("Fallback Latin", "Fallback text");
+    const body = wrapParagraph
+      ? alternatives(`<a:p>${choice}</a:p>`, `<a:p>${fallback}</a:p>`)
+      : `<a:p>${alternatives(choice, fallback)}</a:p>`;
+    parts["pkg/slides/a.xml"] =
+      `<p:sld xmlns:p="${p}" xmlns:a="${a}" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
+      <p:cSld><p:spTree><p:sp><p:txBody>${body}</p:txBody></p:sp></p:spTree></p:cSld></p:sld>`;
+    const { integrity, paragraphs, slideDetails } = await probeOoxml(
+      zipParts(parts),
+    );
+    assert.equal(integrity.complete, true);
+    assert.deepEqual(paragraphs, ["Selected text"]);
+    assert.ok(slideDetails);
+    return slideDetails;
+  };
+  for (const wrapParagraph of [false, true]) {
+    const source = await probeRun("Choice Latin", wrapParagraph);
+    const changed = await probeRun("Different Latin", wrapParagraph);
+    assert.deepEqual(matchFontSelections(source, changed), {
+      matched: 0,
+      original: 1,
+      rate: 0,
+    });
+    assert.deepEqual(source[0]?.fonts, [
+      { script: "latin", family: "Choice Latin" },
+    ]);
+  }
+});
+
+void test("inherits master body font and geometry for specialized content placeholders", async () => {
+  const probePlaceholder = async (type: string, family: string, x: number) => {
+    const parts = singleSlideParts();
+    const placeholder = `<p:nvSpPr><p:nvPr><p:ph type="${type}" idx="9"/></p:nvPr></p:nvSpPr>`;
+    parts["pkg/slides/a.xml"] =
+      `<p:sld xmlns:p="${p}" xmlns:a="${a}"><p:cSld><p:spTree><p:sp>
+      ${placeholder}<p:txBody><a:p><a:r><a:t>Content</a:t></a:r></a:p></p:txBody>
+      </p:sp></p:spTree></p:cSld></p:sld>`;
+    parts["pkg/layouts/a.xml"] =
+      `<p:sldLayout xmlns:p="${p}"><p:cSld><p:spTree><p:sp>
+      ${placeholder}</p:sp></p:spTree></p:cSld></p:sldLayout>`;
+    parts["pkg/layouts/_rels/a.xml.rels"] =
+      `<Relationships xmlns="${relationships}">
+      <Relationship Id="master" Type="${r}/slideMaster" Target="../masters/a.xml"/>
+      </Relationships>`;
+    parts["pkg/masters/a.xml"] =
+      `<p:sldMaster xmlns:p="${p}" xmlns:a="${a}"><p:cSld><p:spTree><p:sp>
+      <p:nvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr>
+      <p:spPr><a:xfrm><a:off x="${x}" y="0"/><a:ext cx="127000" cy="127000"/></a:xfrm></p:spPr>
+      <p:txBody><a:lstStyle><a:lvl1pPr><a:defRPr><a:latin typeface="${family}"/>
+      </a:defRPr></a:lvl1pPr></a:lstStyle></p:txBody>
+      </p:sp></p:spTree></p:cSld></p:sldMaster>`;
+    const { integrity, slideDetails } = await probeOoxml(zipParts(parts));
+    assert.equal(integrity.complete, true);
+    assert.ok(slideDetails);
+    return slideDetails;
+  };
+
+  for (const type of ["chart", "pic", "tbl", "dgm", "clipArt", "media"]) {
+    const source = await probePlaceholder(type, "Master Body", 0);
+    const changed = await probePlaceholder(
+      type,
+      "Different Master Body",
+      25400,
+    );
+    assert.deepEqual(
+      matchFontSelections(source, changed),
+      {
+        matched: 0,
+        original: 1,
+        rate: 0,
+      },
+      type,
+    );
+    assert.deepEqual(
+      matchShapeGeometry(source, changed),
+      {
+        withinTolerance: 0,
+        original: 1,
+        rate: 0,
+        maxDeviationPt: 2,
+      },
+      type,
+    );
+    assert.deepEqual(
+      source[0]?.fonts,
+      [{ script: "latin", family: "Master Body" }],
+      type,
+    );
+  }
+});
+
 function geometryArchive(rebuilt: boolean) {
   const parts = fixtureParts();
   const xfrm = (x: number, y: number, cx: number, cy: number) =>
@@ -259,6 +475,42 @@ void test("compares effective page geometry through placeholder inheritance and 
       original: 8,
       rate: 6 / 8,
       maxDeviationPt: 2,
+    },
+  );
+});
+
+void test("pairs reordered slide placeholders by their effective layout identity", async () => {
+  const parts = singleSlideParts();
+  const shape = (index: number, type?: string, x?: number) => {
+    const attributes = type ? ` type="${type}"` : "";
+    const transform =
+      x === undefined
+        ? ""
+        : `<a:xfrm><a:off x="${x}" y="0"/><a:ext cx="127000" cy="127000"/></a:xfrm>`;
+    return `<p:sp><p:nvSpPr><p:nvPr><p:ph idx="${index}"${attributes}/></p:nvPr></p:nvSpPr>
+    <p:spPr>${transform}</p:spPr></p:sp>`;
+  };
+  parts["pkg/layouts/a.xml"] =
+    `<p:sldLayout xmlns:p="${p}" xmlns:a="${a}"><p:cSld><p:spTree>
+    ${shape(1, "body", 12700)}${shape(2, "title", 1270000)}
+    </p:spTree></p:cSld></p:sldLayout>`;
+  const slide = (shapes: string) =>
+    `<p:sld xmlns:p="${p}"><p:cSld><p:spTree>${shapes}</p:spTree></p:cSld></p:sld>`;
+  parts["pkg/slides/a.xml"] = slide(shape(1, "body") + shape(2, "title"));
+  const source = await probeOoxml(zipParts(parts));
+  parts["pkg/slides/a.xml"] = slide(shape(2) + shape(1));
+  const reordered = await probeOoxml(zipParts(parts));
+
+  assert.equal(source.integrity.complete, true);
+  assert.equal(reordered.integrity.complete, true);
+  assert.ok(source.slideDetails && reordered.slideDetails);
+  assert.deepEqual(
+    matchShapeGeometry(source.slideDetails, reordered.slideDetails),
+    {
+      withinTolerance: 2,
+      original: 2,
+      rate: 1,
+      maxDeviationPt: 0,
     },
   );
 });

@@ -1,5 +1,5 @@
 {
-  "collectorImage": "sha256:24a232fa570e8b19fab8604c980069c14daf58f2d08a189c7028ed504f747ab5",
+  "collectorImage": "sha256:66eef133e29b010d497062c9efc1e71712d9e8fe7a99f83d760000b889ebe128",
   "skill": {
     "repository": "https://github.com/anthropics/skills",
     "path": "skills/pptx",
