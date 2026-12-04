@@ -251,6 +251,9 @@ importers:
       '@pptxbench/workflow-perf':
         specifier: workspace:*
         version: link:../workflow-perf
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@24.0.15)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
