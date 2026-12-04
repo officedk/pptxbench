@@ -13,8 +13,10 @@ import {
 
 import { retainInputFile } from "./input.ts";
 import {
+  deviationPt,
   distance,
   heading,
+  percent,
   structureFields,
   structureLabels,
   unavailable,
@@ -43,22 +45,45 @@ function archiveTotals(archives: readonly (Archive | null | undefined)[]) {
   };
 }
 
-function paragraphTotals(
-  groups: readonly (SampleReport["groups"][number] | undefined)[],
+function matchTotals(
+  matches: readonly ({ matched: number } | null | undefined)[],
   original: number,
 ) {
-  const matched = groups.reduce(
-    (sum, group) => sum + (group?.paragraphMatch?.matched ?? 0),
+  const matched = matches.reduce(
+    (sum, match) => sum + (match?.matched ?? 0),
     0,
   );
   return { matched, original, rate: original ? matched / original : null };
+}
+
+function geometryTotals(
+  matches: readonly (
+    | SampleReport["groups"][number]["shapeGeometry"]
+    | undefined
+  )[],
+  original: number,
+) {
+  let withinTolerance = 0;
+  let maxDeviationPt: number | null = null;
+  for (const match of matches) {
+    if (!match) continue;
+    withinTolerance += match.withinTolerance;
+    if (match.maxDeviationPt !== null)
+      maxDeviationPt = Math.max(maxDeviationPt ?? 0, match.maxDeviationPt);
+  }
+  return {
+    withinTolerance,
+    original,
+    rate: original ? withinTolerance / original : null,
+    maxDeviationPt,
+  };
 }
 
 function groupSummary(
   samples: readonly Sample[],
   id: string,
   selected: number,
-  original: number,
+  original: Archive["structure"],
 ) {
   const groups = samples.map(({ report }) =>
     report.groups.find((group) => group.id === id),
@@ -70,14 +95,19 @@ function groupSummary(
       selected,
     ),
     ...archiveTotals(groups.map((group) => group?.archive)),
-    paragraphMatch: paragraphTotals(groups, original),
+    paragraphMatch: matchTotals(
+      groups.map((group) => group?.paragraphMatch),
+      original?.textParagraphs ?? 0,
+    ),
+    fontMatch: matchTotals(
+      groups.map((group) => group?.fontMatch),
+      original?.fontSelections ?? 0,
+    ),
+    shapeGeometry: geometryTotals(
+      groups.map((group) => group?.shapeGeometry),
+      original?.locatedShapes ?? 0,
+    ),
   };
-}
-
-function percent(numerator: number, denominator: number, rate: number | null) {
-  return rate === null
-    ? unavailable
-    : `${numerator}/${denominator} (${(rate * 100).toFixed(1)}%)`;
 }
 
 function coverage(compared: number, selected: number) {
@@ -122,7 +152,7 @@ export async function writeSuite(
     ),
   ].sort();
   const groups = groupIds.map((id) =>
-    groupSummary(samples, id, selected, source.structure?.textParagraphs ?? 0),
+    groupSummary(samples, id, selected, source.structure),
   );
   const report = {
     benchmarkVersion,
@@ -135,13 +165,17 @@ export async function writeSuite(
       sample: report.sample,
       inputSha256: report.inputSha256,
       report: directory + "/README.md",
-      groups: report.groups.map(({ id, comparison }) => ({
-        id,
-        comparison: {
-          distance: comparison.distance,
-          coverage: comparison.coverage,
-        },
-      })),
+      groups: report.groups.map(
+        ({ id, comparison, fontMatch, shapeGeometry }) => ({
+          id,
+          fontMatch,
+          shapeGeometry,
+          comparison: {
+            distance: comparison.distance,
+            coverage: comparison.coverage,
+          },
+        }),
+      ),
     })),
   };
 
@@ -213,6 +247,31 @@ export async function writeSuite(
               paragraphMatch.original,
               paragraphMatch.rate,
             ),
+          ),
+        ].map(text),
+        [
+          "Exact script font family matches",
+          unavailable,
+          ...groups.map(({ fontMatch }) =>
+            percent(fontMatch.matched, fontMatch.original, fontMatch.rate),
+          ),
+        ].map(text),
+        [
+          "Shape boxes within 1 pt",
+          unavailable,
+          ...groups.map(({ shapeGeometry }) =>
+            percent(
+              shapeGeometry.withinTolerance,
+              shapeGeometry.original,
+              shapeGeometry.rate,
+            ),
+          ),
+        ].map(text),
+        [
+          "Maximum shape box deviation",
+          unavailable,
+          ...groups.map(({ shapeGeometry }) =>
+            deviationPt(shapeGeometry.maxDeviationPt),
           ),
         ].map(text),
       ]),

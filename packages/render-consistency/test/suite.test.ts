@@ -31,7 +31,7 @@ void test("a suite compares pages equally across samples and links their offline
       id: "a-short",
       manifest: {
         case: "Short",
-        pages: [{ page: 1, tags: ["text", "layout"] }],
+        pages: [{ page: 1, tags: ["text", "layout", "paint"] }],
         groups: { a, b },
       },
       renders: { a: { 1: white }, b: { 1: black } },
@@ -42,7 +42,7 @@ void test("a suite compares pages equally across samples and links their offline
         case: "Long",
         pages: [
           { page: 1, tags: ["text", "shape"] },
-          { page: 3, tags: ["layout", "image"] },
+          { page: 3, tags: ["layout", "image", "table"] },
           { page: 4, tags: ["text", "chart"] },
         ],
         groups: { b, a, c },
@@ -120,10 +120,12 @@ void test("a suite compares pages equally across samples and links their offline
     distance: null,
     coverage: { compared: 0, selected: 1 },
   });
-  assert.deepEqual(capabilities.table[0]?.coverage, {
-    compared: 0,
-    selected: 0,
-  });
+  for (const tag of ["shape", "paint", "image", "table"]) {
+    assert.deepEqual(capabilities[tag][0]?.coverage, {
+      compared: 1,
+      selected: 1,
+    });
+  }
   const overview = await readFile(path.join(output, "README.md"), "utf8");
   assert.ok(overview.includes("0.333 (3/4)"));
   assert.ok(overview.includes("0.500 (2/3)"));

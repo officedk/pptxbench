@@ -1,16 +1,46 @@
 {
   "case": "Pour-over Coffee",
   "pages": [
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10
+    {
+      "page": 1,
+      "tags": ["text", "layout", "shape", "paint", "image"]
+    },
+    {
+      "page": 2,
+      "tags": ["text", "layout", "shape", "paint"]
+    },
+    {
+      "page": 3,
+      "tags": ["text", "layout", "shape", "paint", "chart"]
+    },
+    {
+      "page": 4,
+      "tags": ["text", "layout", "shape", "paint"]
+    },
+    {
+      "page": 5,
+      "tags": ["text", "layout", "shape", "paint"]
+    },
+    {
+      "page": 6,
+      "tags": ["text", "layout", "shape", "paint", "table"]
+    },
+    {
+      "page": 7,
+      "tags": ["text", "layout", "shape", "paint", "image"]
+    },
+    {
+      "page": 8,
+      "tags": ["text", "layout", "shape", "paint", "chart"]
+    },
+    {
+      "page": 9,
+      "tags": ["text", "layout", "shape", "paint"]
+    },
+    {
+      "page": 10,
+      "tags": ["text", "layout", "shape", "paint"]
+    }
   ],
   "size": {
     "width": 1280,
