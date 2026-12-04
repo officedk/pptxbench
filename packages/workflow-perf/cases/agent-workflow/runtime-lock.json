@@ -8,7 +8,9 @@
       "dependencies": {
         "@officedk/pptxdk": "file:pptxdk.tgz",
         "@pptxdk/validation": "file:validation.tgz",
-        "pptxgenjs": "4.0.1"
+        "pptxgenjs": "4.0.1",
+        "fflate": "0.8.3",
+        "@xmldom/xmldom": "0.9.12"
       }
     },
     "node_modules/@babel/code-frame": {
