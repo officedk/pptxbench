@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { inspectPng, tileGrid } from "@pptxbench/core";
 
-import type { PairComparison } from "../compute.ts";
+import { compareGroups } from "../compute.ts";
 import { drawComparison } from "../figure.ts";
 import type { Input } from "../input.ts";
 import { markdown } from "./markdown.ts";
@@ -15,13 +15,13 @@ import {
   type Report,
 } from "./model.ts";
 
-/** Write a new, private staging directory. Source PNGs retain their original bytes. */
-export async function writeOutput(
+/** Write and verify a new, private staging directory, retaining original PNG bytes. */
+export async function writeSample(
   root: string,
   input: Input,
-  pairs: PairComparison[],
   version: string,
-) {
+): Promise<Report> {
+  const pairs = compareGroups(input);
   const report: Report = {
     benchmarkVersion: version,
     metric: { id: "top-tile-mean-max-rgb", ...tileGrid(input.size) },
@@ -32,6 +32,7 @@ export async function writeOutput(
     groups: [],
     pairs: [],
   };
+  if (Object.keys(input.pageTags).length) report.pageTags = input.pageTags;
   async function save(name: string, bytes: Buffer) {
     const file = path.join(root, name);
     await mkdir(path.dirname(file), { recursive: true });
@@ -81,6 +82,7 @@ export async function writeOutput(
     JSON.stringify(report, null, 2) + "\n",
   );
   await writeFile(path.join(root, "report.md"), markdown(report));
+  return validateOutput(root);
 }
 
 function requireRelation(valid: boolean, field: string): void {
@@ -108,7 +110,14 @@ export async function validateOutput(root: string): Promise<Report> {
       report.metric.selectedCount === grid.selectedCount,
     "tile grid",
   );
-  requireRelation(new Set(pages).size === pages.length, "duplicate slide");
+  const selectedPages = new Set(pages);
+  requireRelation(selectedPages.size === pages.length, "duplicate slide");
+  requireRelation(
+    Object.keys(report.pageTags ?? {}).every((page) =>
+      selectedPages.has(Number(page)),
+    ),
+    "tags on unselected slide",
+  );
   requireRelation(
     new Set(groups.map((g) => g.id)).size === groups.length,
     "duplicate group",

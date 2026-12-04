@@ -69,6 +69,20 @@ void test("reads original page numbers, white-backs transparency and hashes the 
   const gray = (await readInput(root)).groups[0]!.images.get(3)!;
   assert.equal(gray.status, "ok");
   if (gray.status === "ok") assert.deepEqual([...gray.rgb], [188, 188, 188]);
+  const p3 = await sharp(Buffer.from([255, 0, 0]), {
+    raw: { width: 1, height: 1, channels: 3 },
+  })
+    .withIccProfile("p3")
+    .png()
+    .toBuffer();
+  assert.notDeepEqual(
+    await sharp(p3, { ignoreIcc: true }).raw().toBuffer(),
+    Buffer.from([255, 0, 0]),
+  );
+  await writeFile(linear, p3);
+  const red = (await readInput(root)).groups[0]!.images.get(3)!;
+  assert.equal(red.status, "ok");
+  if (red.status === "ok") assert.deepEqual([...red.rgb], [255, 0, 0]);
   await writeFile(linear, png.subarray(0, png.length - 12));
   assert.equal(
     (await readInput(root)).groups[0]!.images.get(3)?.status,

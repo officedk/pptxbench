@@ -3,7 +3,7 @@ import type { PhrasingContent } from "mdast";
 
 import { groupLabel, type Report } from "./model.ts";
 
-function scores(local: number | null, whole: number | null) {
+export function scores(local: number | null, whole: number | null) {
   return local === null || whole === null
     ? "—"
     : `${local.toFixed(3)} / ${whole.toFixed(3)}`;
@@ -46,6 +46,7 @@ export function markdown(report: Report): string {
   const index: PhrasingContent[][] = [
     [
       text("Slide"),
+      ...(report.pageTags ? [text("Capabilities")] : []),
       ...labels.map(text),
       ...report.pairs.map((pair) =>
         text(titles.get(pair.left) + " × " + titles.get(pair.right)),
@@ -55,6 +56,9 @@ export function markdown(report: Report): string {
   for (const [indexInCase, page] of report.pages.entries()) {
     index.push([
       text(String(page)),
+      ...(report.pageTags
+        ? [text(report.pageTags[page]?.join(", ") ?? "")]
+        : []),
       ...report.groups.map((group) => {
         const capture = group.pages[indexInCase]!;
         return capture.status === "ok"

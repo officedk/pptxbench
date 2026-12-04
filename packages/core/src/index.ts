@@ -1,4 +1,8 @@
-export { readInputTree } from "./input-tree.ts";
+export {
+  readInputTree,
+  readSuiteInputTrees,
+  type InputTree,
+} from "./input-tree.ts";
 export {
   capabilityTags,
   capabilityTagSchema,
