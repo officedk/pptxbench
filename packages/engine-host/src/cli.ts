@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import {
   EngineHost,
   EngineHostError,
+  deployEngineHost,
   type ComStep,
   type PreflightRequirements,
   type SlideshowStep,
@@ -13,6 +14,7 @@ import {
 
 const help = `Usage: pptx-engine-host <command> <powerpoint|wps> [options]
 
+  deploy        Install or update both Windows tasks over SSH (omit engine)
   preflight     --requirements <json>
   exportSlides  --input <pptx> --output <folder> --width <px> --height <px> [--pages <1,2,...>]
   open          --input <pptx> [--hidden]
@@ -23,6 +25,8 @@ const help = `Usage: pptx-engine-host <command> <powerpoint|wps> [options]
   evalCom       --session <id> --expression <json>
 
 Connection: --endpoint <url> or PPTX_ENGINE_HOST
+SSH options: --ssh-key <path>, --powerpoint-port <port>, --wps-port <port>
+Environment: PPTX_ENGINE_SSH_KEY, PPTX_ENGINE_POWERPOINT_PORT, PPTX_ENGINE_WPS_PORT
 `;
 
 async function run(args: string[]): Promise<void> {
@@ -35,6 +39,9 @@ async function run(args: string[]): Promise<void> {
     options: {
       help: { type: "boolean", short: "h" },
       endpoint: { type: "string" },
+      "ssh-key": { type: "string" },
+      "powerpoint-port": { type: "string" },
+      "wps-port": { type: "string" },
       requirements: { type: "string" },
       input: { type: "string" },
       output: { type: "string" },
@@ -49,6 +56,22 @@ async function run(args: string[]): Promise<void> {
   });
   if (values.help || !command) {
     process.stdout.write(help);
+    return;
+  }
+  const connection = {
+    ...(values.endpoint ? { endpoint: values.endpoint } : {}),
+    ...(values["ssh-key"] ? { sshKey: values["ssh-key"] } : {}),
+    ports: {
+      ...(values["powerpoint-port"] === undefined
+        ? {}
+        : { powerpoint: Number(values["powerpoint-port"]) }),
+      ...(values["wps-port"] === undefined
+        ? {}
+        : { wps: Number(values["wps-port"]) }),
+    },
+  };
+  if (command === "deploy" && !engine) {
+    print(await deployEngineHost(connection));
     return;
   }
   if (extra.length || (engine !== "powerpoint" && engine !== "wps")) {
