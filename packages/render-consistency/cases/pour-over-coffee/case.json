@@ -5,7 +5,7 @@
     "width": 1280,
     "height": 720
   },
-  "renderers": {
+  "groups": {
     "powerpoint": {
       "name": "PowerPoint",
       "version": "16.0.17932.21140"
