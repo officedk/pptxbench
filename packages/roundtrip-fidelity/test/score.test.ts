@@ -160,6 +160,73 @@ void test("compares reference-engine exports without scoring missing pages", asy
   assert.match(markdown, /Timing click nodes/u);
 });
 
+void test("excludes stale PNGs for declared conversion and page export failures", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "pptxbench-stale-captures-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const input = path.join(root, "input");
+  const output = path.join(root, "output");
+  const referenceReason = "Original slide export failed";
+  const candidateReason = "Candidate slide export failed";
+  const conversionReason = "Converter rejected the presentation";
+  await put(
+    input,
+    "case.json",
+    JSON.stringify({
+      ...manifest,
+      referenceEngine: {
+        ...manifest.referenceEngine,
+        failures: [{ page: 2, reason: referenceReason }],
+      },
+      groups: {
+        copy: {
+          ...manifest.groups.copy,
+          failures: [{ page: 1, reason: candidateReason }],
+        },
+        failed: {
+          ...manifest.groups.copy,
+          conversionFailure: conversionReason,
+        },
+      },
+    }),
+  );
+  const archive = zipParts();
+  await put(input, "source.pptx", archive);
+  await put(input, "candidates/copy/rebuilt.pptx", archive);
+  const png = await sharp({
+    create: { width: 2, height: 2, channels: 3, background: "#fff" },
+  })
+    .png()
+    .toBuffer();
+  for (const group of ["source", "copy", "failed"])
+    for (const page of [1, 2])
+      await put(input, `renders/${group}/${page}.png`, png);
+
+  await compare(input, output);
+
+  const report = JSON.parse(
+    await readFile(path.join(output, "report.json"), "utf8"),
+  );
+  const [copy, failed] = report.groups;
+  assert.deepEqual(report.referenceEngine.renders[1], {
+    page: 2,
+    status: "missing",
+    reason: referenceReason,
+  });
+  assert.deepEqual(copy.renders[0], {
+    page: 1,
+    status: "missing",
+    reason: candidateReason,
+  });
+  assert.deepEqual(failed.renders, [
+    { page: 1, status: "missing", reason: conversionReason },
+    { page: 2, status: "missing", reason: conversionReason },
+  ]);
+  for (const group of [copy, failed]) {
+    assert.deepEqual(group.comparison.coverage, { compared: 0, selected: 2 });
+    assert.equal(group.comparison.distance, null);
+  }
+});
+
 void test("reveals flattening, dangling relationships, and damaged archives independently of raster differences", async (t) => {
   const root = await mkdtemp(
     path.join(tmpdir(), "pptxbench-roundtrip-structures-"),
