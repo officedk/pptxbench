@@ -1,6 +1,11 @@
 import { fileURLToPath } from "node:url";
 
-import { createCanvas, GlobalFonts, type SKRSContext2D } from "@napi-rs/canvas";
+import {
+  createCanvas,
+  GlobalFonts,
+  PngFilter,
+  type SKRSContext2D,
+} from "@napi-rs/canvas";
 
 import { tileGrid, tileBounds } from "./tiles.ts";
 
@@ -204,5 +209,6 @@ export async function drawComparison(figure: Figure): Promise<Buffer> {
     low.height / 2,
   );
   paintLabel(ctx, high, legendX + gradientWidth + gap, legendY);
-  return canvas.encode("png");
+  // Comparison figures use full-size panels. Skip PNG filtering to speed up lossless encoding.
+  return canvas.encode("png", { compressionLevel: 1, filters: PngFilter.None });
 }
