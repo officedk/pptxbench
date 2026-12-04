@@ -73,12 +73,10 @@ async function run(): Promise<void> {
     const sdkSha = await putArtifact(
       pptxdk,
       join(artifactDirectory, "pptxdk.tgz"),
-      staging,
     );
     const validatorSha = await putArtifact(
       validator,
       join(artifactDirectory, "validation.tgz"),
-      staging,
     );
     const suppliedLock = values["runtime-lock"];
     if (suppliedLock)
