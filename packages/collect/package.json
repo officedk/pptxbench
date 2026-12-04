@@ -25,9 +25,14 @@
     "workflow-perf": "node --conditions=source scripts/collect-workflow.ts"
   },
   "dependencies": {
-    "@pptxbench/workflow-perf": "workspace:*"
+    "@pptxbench/core": "workspace:*",
+    "@pptxbench/engine-host": "workspace:*",
+    "@pptxbench/workflow-perf": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@pptxbench/render-consistency": "workspace:*",
+    "@pptxbench/roundtrip-fidelity": "workspace:*",
     "@pptxbench/tooling-config": "workspace:*",
     "@types/node": "catalog:node-24",
     "oxfmt": "catalog:",

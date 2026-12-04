@@ -242,10 +242,25 @@ importers:
 
   packages/collect:
     dependencies:
+      '@pptxbench/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pptxbench/engine-host':
+        specifier: workspace:*
+        version: link:../engine-host
       '@pptxbench/workflow-perf':
         specifier: workspace:*
         version: link:../workflow-perf
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
+      '@pptxbench/render-consistency':
+        specifier: workspace:*
+        version: link:../render-consistency
+      '@pptxbench/roundtrip-fidelity':
+        specifier: workspace:*
+        version: link:../roundtrip-fidelity
       '@pptxbench/tooling-config':
         specifier: workspace:*
         version: link:../tooling-config
