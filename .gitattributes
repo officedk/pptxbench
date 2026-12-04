@@ -1,0 +1,4 @@
+# Offline input hashes include line endings and the original license bytes.
+packages/*/cases/** -text
+packages/*/cases/*/licenses/*.txt whitespace=-trailing-space
+packages/collect/assets/presentation-sdk-lock.json -text
