@@ -4,11 +4,13 @@ Reproducible benchmarks for PPTX rendering, editable round trips, and agent work
 
 | Benchmark | Measured result | Offline report |
 | --- | --- | --- |
-| Render consistency | Over 42 slides, page distance from PowerPoint was **0.107** for WPS, **0.119** for LibreOffice, and **0.134** for pptxdk. | [Render consistency](dist/reports/render-consistency/README.md) |
-| Round-trip fidelity | Over 39 slides rendered in PowerPoint, page distance from the originals was **0.028** for pptxdk (PPTX → React TSX → PPTX), **0.035** for WPS, and **0.071** for LibreOffice. | [Round-trip fidelity](dist/reports/roundtrip-fidelity/README.md) |
-| Workflow performance | Creating and checking a 50-slide deck took **8.09 s** with the Anthropic PPTX Skill, **6.29 s** with the pptxdk CLI, and **5.25 s cold / 2.83 s warm** with the pptxdk SDK (median). | [Workflow performance](dist/reports/workflow-perf/README.md) |
+| Render consistency | Across 42 slides, perceptual page distance from PowerPoint averaged **0.032** for WPS, **0.043** for LibreOffice, and **0.050** for pptxdk. | [Render consistency](dist/reports/render-consistency/README.md) |
+| Round-trip fidelity | Across 39 slides rendered in PowerPoint, page distance from the originals averaged **0.0096** for pptxdk (PPTX → React TSX → PPTX), **0.0151** for WPS, and **0.0236** for LibreOffice. | [Round-trip fidelity](dist/reports/roundtrip-fidelity/README.md) |
+| Workflow performance | For creating and checking 50 slides, median time and median peak RSS were **8.26 s / 664 MiB** for the Anthropic PPTX Skill (cold), **3.84 s / 898 MiB** for the pptxdk CLI (cold), and **2.81 s / 889 MiB** cold or **2.15 s / 973 MiB** warm for the pptxdk SDK. | [Workflow performance](dist/reports/workflow-perf/README.md) |
 
-Lower page distance means a closer visual match. The round-trip report also counts editable OOXML features, including native tables, charts, animation clicks, and Morph. On the Pour-over Coffee cover, pptxdk renders the Chinese title in sans serif despite the original's serif font being available.
+Lower perceptual page distance (`sppd-v1`, 0–1) means a closer visual match. Heatmaps highlight local differences in position, typography, and color.
+
+The OOXML checks found that pptxdk matched **1,784/1,794** resolved font selections by script and kept **1,618/1,618** shape boxes within 1 pt of their originals. On the Pour-over Coffee cover, the Chinese title switched from Noto Serif SC to Noto Sans SC, leaving **17/19** font selections matched and one hotspot on the comparison heatmap.
 
 ## Replay offline
 
@@ -16,4 +18,4 @@ Lower page distance means a closer visual match. The round-trip report also coun
 pnpm replay
 ```
 
-After workspace installation, this writes Markdown, JSON, and visual comparisons to `dist/reports/` using the committed inputs.
+After workspace installation, this writes Markdown, JSON, SVG charts, and comparison PNGs to `dist/reports/` using the committed inputs.
