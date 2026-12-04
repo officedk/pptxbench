@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { collectWorkflow } from "@pptxbench/collect";
 import { compare } from "@pptxbench/workflow-perf";
@@ -23,6 +25,24 @@ const versions = {
   "pptxdk-sdk": "0.3.1",
 };
 
+void test("starts collection with a public SDK artifact and an output path", async (t) => {
+  const output = await mkdtemp(join(tmpdir(), "pptxbench-collect-existing-"));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  const cli = fileURLToPath(
+    new URL("../scripts/collect-workflow.ts", import.meta.url),
+  );
+  const result = spawnSync(
+    process.execPath,
+    [...process.execArgv, cli, "--pptxdk", "pptxdk.tgz", "--output", output],
+    { encoding: "utf8" },
+  );
+  assert.equal(result.status, 1, result.stderr);
+  assert.ok(
+    result.stderr.includes(`Output already exists: ${output}`),
+    result.stderr || result.stdout,
+  );
+});
+
 void test("collects all workload sizes and startup modes into a scoreable input package", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "pptxbench-collect-test-"));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -32,13 +52,13 @@ void test("collects all workload sizes and startup modes into a scoreable input 
   await collectWorkflow(input, {
     environment,
     versions,
-    async sample({ mode, pages, slideCount, warmupRuns, sampleRuns }) {
+    async sample({ group, mode, pages, slideCount, warmupRuns, sampleRuns }) {
       assert.equal(warmupRuns, mode === "cold" ? 0 : 1);
       return Array.from({ length: sampleRuns }, () => ({
         totalNs: 100_000_000,
         phases: {
           generate: 30_000_000,
-          validate: 10_000_000,
+          validate: group === "anthropic-pptx-skill" ? 10_000_000 : 0,
           render: 30_000_000,
           inspect: 10_000_000,
         },
@@ -75,6 +95,14 @@ void test("collects all workload sizes and startup modes into a scoreable input 
       ["pptxdk-sdk", "warm", 3],
     ],
   );
+  for (const workloads of [all, single]) {
+    for (const { results } of Object.values(workloads)) {
+      assert.deepEqual(
+        results.map(({ phases }) => phases.validate.p50),
+        [10_000_000, 0, 0, 0],
+      );
+    }
+  }
 });
 
 void test("leaves no input package when the sampler omits a formal run", async (t) => {

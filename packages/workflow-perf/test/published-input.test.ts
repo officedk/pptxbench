@@ -43,6 +43,11 @@ void test("replays the published three-group workflow input offline", async (t) 
           ["pptxdk-sdk", "warm", 3, 1],
         ],
       );
+      const [skill, ...pptxdk] = result.results;
+      assert.ok(skill!.phases.validate.p50 > 0);
+      for (const { phases } of pptxdk) {
+        assert.deepEqual(phases.validate, { p50: 0, p95: 0, mad: 0, share: 0 });
+      }
     }
   }
 });
