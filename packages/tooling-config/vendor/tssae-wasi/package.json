@@ -1,0 +1,16 @@
+{
+  "name": "@pptxbench/tssae-wasi",
+  "version": "0.2.1",
+  "private": true,
+  "license": "MIT",
+  "files": [
+    "launch.mjs",
+    "engine.wasm",
+    "source.json",
+    "wasm-entry.diff"
+  ],
+  "exports": {
+    "./launch": "./launch.mjs",
+    "./engine.wasm": "./engine.wasm"
+  }
+}

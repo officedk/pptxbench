@@ -42,3 +42,11 @@ catalog:
 catalogs:
   node-24:
     "@types/node": ~24.0.0
+
+packageExtensions:
+  tssae@0.2.1:
+    dependencies:
+      "@pptxbench/tssae-wasi": file:packages/tooling-config/vendor/tssae-wasi/tssae-wasi.tgz
+
+patchedDependencies:
+  tssae@0.2.1: packages/tooling-config/vendor/tssae-wasi/tssae@0.2.1.patch

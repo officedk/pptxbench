@@ -1,0 +1,19 @@
+{
+  "repository": "https://github.com/tssae/tssae",
+  "revision": "13fc25ae714bca81f6805ed45d29daaed98f7a8a",
+  "sourceDirectory": "packages/tssae",
+  "cargoLockSha256": "d9c40ca68b8e07aeb91c32937f09e6a81132dec0aa388082d78f6c90f8b22417",
+  "patch": "wasm-entry.diff",
+  "toolchain": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "build": {
+    "env": {
+      "CARGO_TARGET_WASM32_WASIP1_RUSTFLAGS": "-C link-arg=-z -C link-arg=stack-size=536870912"
+    },
+    "command": "cargo +1.100.0 build --release --locked --target wasm32-wasip1 --bin tssae-engine",
+    "output": "target/wasm32-wasip1/release/tssae-engine.wasm"
+  },
+  "artifact": {
+    "file": "engine.wasm",
+    "sha256": "c9b0dc1fbddca0f7359890e2126ff06d88e82340792ca6eb4817e30079ac9119"
+  }
+}
