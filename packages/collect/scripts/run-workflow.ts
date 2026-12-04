@@ -69,7 +69,6 @@ async function run(output: string): Promise<void> {
 
   const sdkVersion = version("@officedk/pptxdk");
   const artifactSha256 = required("PPTXBENCH_PPTXDK_SHA256");
-  const validationSha256 = required("PPTXBENCH_VALIDATION_SHA256");
   const sdkRevision = process.env.PPTXBENCH_PPTXDK_REVISION;
   const toolVersions = {
     "anthropic-pptx-skill": skill.commit,
@@ -77,8 +76,6 @@ async function run(output: string): Promise<void> {
     pptxdk: sdkVersion,
     ...(sdkRevision ? { "pptxdk-revision": sdkRevision } : {}),
     "pptxdk-sha256": artifactSha256,
-    "pptxdk-validation": version("@pptxdk/validation"),
-    "pptxdk-validation-sha256": validationSha256,
     "python-pptx": await stdout("python", [
       "-c",
       "import pptx; print(pptx.__version__)",
@@ -134,7 +131,7 @@ async function run(output: string): Promise<void> {
       generate:
         "Create or revise the full presentation and write PPTX, including the upstream theme patch when applicable.",
       validate:
-        "Run the skill validator or the independent pptxdk validation package on the written PPTX.",
+        "Run the upstream skill validator on the written PPTX. For pptxdk, generation performs contract validation and this stage records zero.",
       render:
         "Write the PNGs at 150 DPI. The skill converts the full PPTX to PDF before cutting the requested pages.",
       inspect:

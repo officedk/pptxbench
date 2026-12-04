@@ -21,7 +21,12 @@ const plan = z.strictObject({
 });
 const sample = z.strictObject({
   totalNs: positive,
-  phases: z.record(z.enum(phases), positive),
+  phases: z.strictObject({
+    generate: positive,
+    validate: z.int().nonnegative(),
+    render: positive,
+    inspect: positive,
+  }),
   peakRssBytes: positive,
   artifacts: z.strictObject({
     slideCount: positive,
@@ -60,7 +65,8 @@ const manifest = z.strictObject({
 });
 
 /** The case.json manifest. Each workload contains the formal runs for every
- * declared group and mode. Nanoseconds and RSS bytes are positive integers. */
+ * declared group and mode. Durations and RSS bytes are positive integers.
+ * A validation duration of zero denotes validation integrated into generation. */
 export type WorkflowInput = z.infer<typeof manifest>;
 
 type Workload = z.infer<typeof workload>;
