@@ -1,0 +1,335 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { once } from "node:events";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+
+import { EngineHost, EngineHostError } from "@pptxbench/engine-host";
+import { zipSync } from "fflate";
+
+void test("preflight reports the engine version and blocks changed fonts", async (context) => {
+  const expected = {
+    osVersion: "10.0.26200",
+    version: "16.0.1.2",
+    fonts: [{ fileName: "Example.ttf", sha256: "a".repeat(64) }],
+  };
+  const server = createServer(async (request, response) => {
+    assert.equal(request.url, "/preflight");
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const { fonts } = JSON.parse(Buffer.concat(chunks).toString());
+    response.setHeader("Content-Type", "application/json");
+    if (fonts[0].sha256 === expected.fonts[0]?.sha256) {
+      response.end(
+        JSON.stringify({
+          engine: "powerpoint",
+          ...expected,
+          sessionId: 1,
+          signature: "Valid",
+          signer: "Microsoft Corporation",
+        }),
+      );
+    } else {
+      response.writeHead(422);
+      response.end(
+        JSON.stringify({
+          code: "font-mismatch",
+          message: "Required font file hash does not match.",
+          details: { fileName: "Example.ttf" },
+        }),
+      );
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const host = new EngineHost({ endpoint: `http://127.0.0.1:${address.port}` });
+  context.after(() => host.dispose());
+  assert.equal(
+    (await host.preflight("powerpoint", expected)).version,
+    "16.0.1.2",
+  );
+  await assert.rejects(
+    host.preflight("powerpoint", {
+      ...expected,
+      fonts: [{ fileName: "Example.ttf", sha256: "b".repeat(64) }],
+    }),
+    (error) =>
+      error instanceof EngineHostError &&
+      error.code === "font-mismatch" &&
+      error.details?.fileName === "Example.ttf",
+  );
+});
+
+void test("exports native PNG bytes and rasterizes selected PDF pages at the requested size", async (context) => {
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf90AAAAASUVORK5CYII=",
+    "base64",
+  );
+  const powerPoint = zipSync({ "1.png": png });
+  const pdf = vectorPdf();
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "", "http://127.0.0.1");
+    assert.equal(url.pathname, "/exportSlides");
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    assert.deepEqual(Buffer.concat(chunks), Buffer.from("test deck"));
+    if (request.headers["x-pptx-engine"] === "powerpoint") {
+      assert.equal(url.searchParams.get("width"), "1");
+      assert.equal(url.searchParams.get("height"), "1");
+      response.writeHead(200, { "Content-Type": "application/zip" });
+      response.end(powerPoint);
+    } else {
+      assert.equal(url.searchParams.get("pages"), "2");
+      response.writeHead(200, { "Content-Type": "application/pdf" });
+      response.end(pdf);
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const host = new EngineHost({ endpoint: `http://127.0.0.1:${address.port}` });
+  context.after(() => host.dispose());
+
+  const pptx = Buffer.from("test deck");
+  const native = await host.exportSlides("powerpoint", {
+    pptx,
+    width: 1,
+    height: 1,
+  });
+  assert.deepEqual(
+    native.slides.map(({ page, png }) => [page, Buffer.from(png)]),
+    [[1, png]],
+  );
+  assert.match(native.exportDescription, /Slide.Export/);
+
+  const rendered = await host.exportSlides("wps", {
+    pptx,
+    width: 127,
+    height: 79,
+    pages: [2],
+  });
+  assert.deepEqual(
+    rendered.slides.map(({ page }) => page),
+    [2],
+  );
+  const renderedPng = Buffer.from(rendered.slides[0]?.png ?? []);
+  assert.equal(renderedPng.toString("ascii", 1, 4), "PNG");
+  assert.equal(renderedPng.readUInt32BE(16), 127);
+  assert.equal(renderedPng.readUInt32BE(20), 79);
+  assert.equal(renderedPng[25], 2);
+  assert.match(rendered.exportDescription, /MuPDF.js 1.28.6.*sRGB/);
+});
+
+function vectorPdf(): Buffer {
+  const content = "1 0 0 rg 10 10 80 30 re f";
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /MediaBox [11 17 111 67] /Count 2 /Kids [3 0 R 4 0 R] >>",
+    "<< /Type /Page /Parent 2 0 R /Resources << >> >>",
+    "<< /Type /Page /Parent 2 0 R /Resources << >> /Contents 5 0 R >>",
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const xref = ["0000000000 65535 f "];
+  for (const [index, object] of objects.entries()) {
+    xref.push(`${String(pdf.length).padStart(10, "0")} 00000 n `);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  }
+  return Buffer.from(
+    `${pdf}xref\n0 ${xref.length}\n${xref.join("\n")}\ntrailer\n<< /Size ${xref.length} /Root 1 0 R >>\nstartxref\n${pdf.length}\n%%EOF\n`,
+  );
+}
+
+void test("opens, observes, changes and saves a desktop session through the host", async (context) => {
+  const pptx = Buffer.from("source pptx");
+  const saved = Buffer.from("saved pptx");
+  const png = Buffer.from("captured frame");
+  const seen: string[] = [];
+  const server = createServer(async (request, response) => {
+    const url = new URL(request.url ?? "", "http://127.0.0.1");
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const body = Buffer.concat(chunks);
+    seen.push(url.pathname);
+    assert.equal(request.headers["x-pptx-engine"], "wps");
+    switch (url.pathname) {
+      case "/open":
+        assert.deepEqual(body, pptx);
+        assert.equal(url.searchParams.get("visible"), "true");
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify({ sessionId: "deck", slideCount: 2 }));
+        return;
+      case "/saveAs":
+        assert.deepEqual(JSON.parse(body.toString()), { sessionId: "deck" });
+        response.writeHead(200, {
+          "Content-Type":
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        });
+        response.end(saved);
+        return;
+      case "/captureWindow":
+        assert.deepEqual(JSON.parse(body.toString()), { sessionId: "deck" });
+        response.writeHead(200, { "Content-Type": "image/png" });
+        response.end(png);
+        return;
+      case "/runSlideshow":
+        assert.deepEqual(JSON.parse(body.toString()), {
+          sessionId: "deck",
+          steps: [{ action: "capture" }, { action: "next" }],
+        });
+        response.writeHead(200, { "Content-Type": "application/zip" });
+        response.end(zipSync({ "1.png": png, "2.png": png }));
+        return;
+      case "/evalCom":
+        assert.deepEqual(JSON.parse(body.toString()), {
+          sessionId: "deck",
+          expression: [{ get: "Slides" }, { get: "Count" }],
+        });
+        response.setHeader("Content-Type", "application/json");
+        response.end(JSON.stringify({ value: 2 }));
+        return;
+      case "/close":
+        assert.deepEqual(JSON.parse(body.toString()), { sessionId: "deck" });
+        response.writeHead(
+          seen.filter((operation) => operation === "/close").length === 1
+            ? 204
+            : 404,
+        );
+        response.end(
+          seen.filter((operation) => operation === "/close").length === 1
+            ? undefined
+            : JSON.stringify({
+                code: "session-not-found",
+                message: "Session does not exist.",
+              }),
+        );
+        return;
+      default:
+        assert.fail(`Unexpected route ${url.pathname}`);
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const host = new EngineHost({ endpoint: `http://127.0.0.1:${address.port}` });
+  context.after(() => host.dispose());
+
+  const { sessionId, slideCount } = await host.open("wps", { pptx });
+  assert.equal(slideCount, 2);
+  assert.deepEqual(Buffer.from(await host.saveAs("wps", sessionId)), saved);
+  assert.deepEqual(
+    Buffer.from(await host.captureWindow("wps", sessionId)),
+    png,
+  );
+  assert.deepEqual(
+    (
+      await host.runSlideshow("wps", sessionId, [
+        { action: "capture" },
+        { action: "next" },
+      ])
+    ).map((frame) => Buffer.from(frame)),
+    [png, png],
+  );
+  assert.equal(
+    await host.evalCom("wps", sessionId, [{ get: "Slides" }, { get: "Count" }]),
+    2,
+  );
+  await host.close("wps", sessionId);
+  await assert.rejects(host.close("wps", sessionId), {
+    code: "session-not-found",
+  });
+  assert.deepEqual(seen, [
+    "/open",
+    "/saveAs",
+    "/captureWindow",
+    "/runSlideshow",
+    "/evalCom",
+    "/close",
+    "/close",
+  ]);
+});
+
+void test("the CLI reports successful and blocked preflight as structured JSON", async (context) => {
+  const expected = { osVersion: "10.0.26200", version: "16.0.1.2", fonts: [] };
+  const server = createServer(async (request, response) => {
+    assert.equal(request.url, "/preflight");
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const { version } = JSON.parse(Buffer.concat(chunks).toString());
+    response.setHeader("Content-Type", "application/json");
+    if (version !== expected.version) {
+      response.writeHead(422);
+      response.end(
+        JSON.stringify({
+          code: "version-mismatch",
+          message: "Unexpected version.",
+        }),
+      );
+      return;
+    }
+    response.end(
+      JSON.stringify({
+        engine: "powerpoint",
+        ...expected,
+        sessionId: 1,
+        signature: "Valid",
+        signer: "Microsoft Corporation",
+      }),
+    );
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const folder = await mkdtemp(join(tmpdir(), "engine-host-cli-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const requirements = join(folder, "requirements.json");
+  await writeFile(requirements, JSON.stringify(expected));
+  const index = import.meta.resolve("@pptxbench/engine-host");
+  const cli = fileURLToPath(
+    new URL(index.endsWith(".ts") ? "cli.ts" : "cli.js", index),
+  );
+  const command = [
+    ...process.execArgv,
+    "--disable-warning=ExperimentalWarning",
+    cli,
+    "preflight",
+    "powerpoint",
+    "--endpoint",
+    `http://127.0.0.1:${address.port}`,
+    "--requirements",
+    requirements,
+  ];
+  const run = promisify(execFile);
+  const { stdout } = await run(process.execPath, command);
+  assert.equal(JSON.parse(stdout).version, expected.version);
+
+  await writeFile(
+    requirements,
+    JSON.stringify({ ...expected, version: "wrong" }),
+  );
+  await assert.rejects(run(process.execPath, command), (error) => {
+    assert.ok(
+      error &&
+        typeof error === "object" &&
+        "code" in error &&
+        "stderr" in error,
+    );
+    assert.equal(error.code, 1);
+    assert.equal(JSON.parse(String(error.stderr)).code, "version-mismatch");
+    return true;
+  });
+});
