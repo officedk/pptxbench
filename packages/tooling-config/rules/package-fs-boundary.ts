@@ -13,6 +13,7 @@ const fileSystemDeclaration =
 const pathDeclaration =
   /(?:^|\/)@types\/node\/path(?:\/(?:posix|win32))?\.d\.ts$/u;
 const urlDeclaration = /(?:^|\/)@types\/node\/url\.d\.ts$/u;
+// The rule places project-relative paths in a virtual POSIX workspace on every host.
 const workspaceBase = "/__verule_workspace__";
 
 // These APIs take a FileHandle or file descriptor, or do not take a path at all.
@@ -33,7 +34,7 @@ function filePath(value: PathValue | undefined): string | undefined {
   }
   if (value?.protocol === "file:") {
     try {
-      return fileURLToPath(value);
+      return fileURLToPath(value, { windows: false });
     } catch {
       // A malformed file URL has no filesystem destination.
     }
@@ -152,7 +153,10 @@ async function staticPath(
   if (/^import\s*\.\s*meta\s*\.\s*(?:url|dirname|filename)$/u.test(text)) {
     const filename = path.posix.join(workspaceBase, node.location.file);
     if (text.endsWith("url")) {
-      return { value: pathToFileURL(filename), moduleRelative: true };
+      return {
+        value: pathToFileURL(filename, { windows: false }),
+        moduleRelative: true,
+      };
     }
     return {
       value: text.endsWith("dirname") ? path.posix.dirname(filename) : filename,
