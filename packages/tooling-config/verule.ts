@@ -7,6 +7,7 @@ export default defineConfig({
     "tsconfig.json",
     "packages/tooling-config/tsconfig.json",
     "packages/core/tsconfig.json",
+    "packages/collect/tsconfig.json",
     "packages/render-consistency/tsconfig.json",
     "packages/roundtrip-fidelity/tsconfig.json",
     "packages/workflow-perf/tsconfig.json",
