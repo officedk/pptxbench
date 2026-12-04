@@ -90,14 +90,13 @@ export function sampleMarkdown(report: SampleReport) {
     ),
     heading("Reference render comparison", 2),
     table([
-      ["Group", "Page distance", "Whole-page mean", "Coverage"].map(text),
+      ["Group", "Page distance", "Coverage"].map(text),
       ...groups.map((group) => {
         const { comparison } = group;
         const { compared, selected } = comparison.coverage;
         return [
           groupName(group),
           distance(comparison.distance),
-          distance(comparison.wholePageDistance),
           `${compared}/${selected}`,
         ].map(text);
       }),
@@ -118,10 +117,7 @@ export function sampleMarkdown(report: SampleReport) {
             (candidate) => candidate.page === page,
           );
           return result
-            ? link(
-                `${distance(result.distance)} / ${distance(result.wholePageDistance)}`,
-                result.figure,
-              )
+            ? link(distance(result.distance), result.figure)
             : text(unavailable);
         }),
       ]),

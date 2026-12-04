@@ -57,8 +57,24 @@ void test("the CLI scores a suite or a standalone sample and protects an occupie
   assert.equal(blocked.status, 1, blocked.stderr);
   assert.match(blocked.stderr, /Destination contains different files/u);
   assert.equal(await readFile(path.join(output, "README.md"), "utf8"), summary);
-  const single = run(sample, path.join(root, "single"));
+  const singleOutput = path.join(root, "single");
+  const single = run(sample, singleOutput);
   assert.equal(single.status, 0, single.stderr);
+  const suiteReport = JSON.parse(
+    await readFile(path.join(output, "report.json"), "utf8"),
+  );
+  const report = JSON.parse(
+    await readFile(path.join(singleOutput, "report.json"), "utf8"),
+  );
+  assert.equal(suiteReport.metric.id, "sppd-v1");
+  assert.deepEqual(report.metric, suiteReport.metric);
+  assert.deepEqual(report.pairs[0], {
+    left: "a",
+    right: "b",
+    distance: null,
+    coverage: { compared: 0, selected: 1 },
+    pages: [],
+  });
 });
 
 void test("invalid sample manifests identify the rejected field and leave no partial suite", async (t) => {
