@@ -35,6 +35,7 @@
     "@pptxbench/roundtrip-fidelity": "workspace:*",
     "@pptxbench/tooling-config": "workspace:*",
     "@types/node": "catalog:node-24",
+    "fflate": "0.8.3",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tsrs": "catalog:",

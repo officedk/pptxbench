@@ -267,6 +267,9 @@ importers:
       '@types/node':
         specifier: catalog:node-24
         version: 24.0.15
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       node:
         specifier: runtime:24.0.0
         version: runtime:24.0.0
