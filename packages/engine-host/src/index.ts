@@ -1,7 +1,11 @@
 import { unzipSync } from "fflate";
 import { z } from "zod";
 
+import { EngineHostError } from "./error.ts";
 import { rasterizePdf } from "./rasterize.ts";
+import { SshTunnel, connection } from "./ssh.ts";
+
+export { EngineHostError } from "./error.ts";
 
 export { rasterizePdf } from "./rasterize.ts";
 
@@ -93,43 +97,16 @@ const failure = z.object({
   details: z.record(z.string(), z.unknown()).optional(),
 });
 
-export class EngineHostError extends Error {
-  readonly code: string;
-  readonly details: Record<string, unknown> | undefined;
-
-  constructor(
-    code: string,
-    message: string,
-    details?: Record<string, unknown>,
-  ) {
-    super(message);
-    this.name = "EngineHostError";
-    this.code = code;
-    this.details = details;
-  }
-}
-
 export class EngineHost {
   readonly #endpoint: URL;
+  readonly #tunnel: SshTunnel | undefined;
+  #disposed = false;
 
   constructor(options: EngineHostOptions = {}) {
-    const endpoint = options.endpoint ?? process.env.PPTX_ENGINE_HOST;
-    if (!endpoint) {
-      throw new EngineHostError(
-        "configuration",
-        "Set PPTX_ENGINE_HOST or supply an endpoint.",
-      );
-    }
-    this.#endpoint = new URL(endpoint);
-    if (
-      this.#endpoint.protocol !== "http:" ||
-      this.#endpoint.hostname !== "127.0.0.1"
-    ) {
-      throw new EngineHostError(
-        "configuration",
-        "An HTTP endpoint must use 127.0.0.1.",
-      );
-    }
+    const settings = connection(options);
+    this.#endpoint = settings.endpoint;
+    if (settings.endpoint.protocol === "ssh:")
+      this.#tunnel = new SshTunnel(settings);
   }
 
   async preflight(
@@ -389,11 +366,19 @@ export class EngineHost {
     path: string,
     init: RequestInit,
   ): Promise<Response> {
+    if (this.#disposed)
+      throw new EngineHostError(
+        "disposed",
+        "The engine host client is closed.",
+      );
+    const endpoint = this.#tunnel
+      ? await this.#tunnel.endpoint(engine)
+      : this.#endpoint;
     let response: Response;
     try {
       const headers = new Headers(init.headers);
       headers.set("X-Pptx-Engine", engine);
-      response = await fetch(new URL(path, this.#endpoint), {
+      response = await fetch(new URL(path, endpoint), {
         ...init,
         headers,
         redirect: "error",
@@ -424,7 +409,11 @@ export class EngineHost {
     );
   }
 
-  dispose(): void {}
+  /** End this client's SSH connection. Close remote desktop sessions explicitly before disposing. */
+  dispose(): void {
+    this.#disposed = true;
+    this.#tunnel?.dispose();
+  }
 }
 
 function json(value: unknown): RequestInit {
