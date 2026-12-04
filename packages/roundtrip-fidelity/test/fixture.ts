@@ -86,10 +86,15 @@ export function fixtureParts(): Record<string, string> {
   };
 }
 
-export function zipParts(parts = fixtureParts()): Uint8Array {
+export function zipParts(
+  parts: Record<string, string | Uint8Array> = fixtureParts(),
+): Uint8Array {
   return zipSync(
     Object.fromEntries(
-      Object.entries(parts).map(([name, xml]) => [name, strToU8(xml)]),
+      Object.entries(parts).map(([name, data]) => [
+        name,
+        typeof data === "string" ? strToU8(data) : data,
+      ]),
     ),
     { level: 0 },
   );

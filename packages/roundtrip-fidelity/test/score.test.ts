@@ -5,8 +5,9 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { compare } from "@pptxbench/roundtrip-fidelity";
+import sharp from "sharp";
 
-import { manifest, put, zipParts } from "./fixture.ts";
+import { fixtureParts, manifest, put, zipParts } from "./fixture.ts";
 
 void test("recognizes native editable structures in an intact round trip", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "pptxbench-roundtrip-"));
@@ -51,4 +52,251 @@ void test("recognizes native editable structures in an intact round trip", async
     original: 3,
     rate: 1,
   });
+});
+
+void test("compares reference-engine exports without scoring missing pages", async (t) => {
+  const root = await mkdtemp(
+    path.join(tmpdir(), "pptxbench-roundtrip-captures-"),
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const input = path.join(root, "input");
+  const output = path.join(root, "output");
+  await put(
+    input,
+    "case.json",
+    JSON.stringify({
+      ...manifest,
+      referenceEngine: {
+        ...manifest.referenceEngine,
+        failures: [{ page: 2, reason: "Slide.Export timed out" }],
+      },
+      groups: {
+        copy: manifest.groups.copy,
+        failed: {
+          name: "Failed conversion",
+          version: "1",
+          note: "Save as PPTX",
+          conversionFailure: "Converter rejected this document",
+        },
+      },
+    }),
+  );
+  const archive = zipParts();
+  await put(input, "source.pptx", archive);
+  await put(input, "candidates/copy/rebuilt.pptx", archive);
+  const white = await sharp({
+    create: { width: 2, height: 2, channels: 3, background: "#fff" },
+  })
+    .png()
+    .toBuffer();
+  const black = await sharp({
+    create: { width: 2, height: 2, channels: 3, background: "#000" },
+  })
+    .png()
+    .toBuffer();
+  await put(input, "renders/source/1.png", white);
+  await put(input, "renders/copy/1.png", black);
+  await put(input, "renders/copy/2.png", black);
+
+  await compare(input, output);
+
+  const report = JSON.parse(
+    await readFile(path.join(output, "report.json"), "utf8"),
+  );
+  assert.match(report.inputSha256, /^[a-f0-9]{64}$/u);
+  assert.deepEqual(report.referenceEngine.renders[1], {
+    page: 2,
+    status: "missing",
+    reason: "Slide.Export timed out",
+  });
+  const [copy, failed] = report.groups;
+  assert.deepEqual(copy.comparison.coverage, { compared: 1, selected: 2 });
+  assert.equal(copy.comparison.distance, 1);
+  assert.equal(copy.comparison.wholePageDistance, 1);
+  assert.equal(copy.comparison.pages.length, 1);
+  assert.equal(copy.comparison.pages[0].page, 1);
+  const figurePath = path.join(output, copy.comparison.pages[0].figure);
+  const figure = await sharp(figurePath)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  assert.equal(figure.info.width, 1152);
+  assert.ok(figure.info.height > 2);
+  let hasPanels = false;
+  for (let y = 0; y < figure.info.height - 1; y++) {
+    const starts = [20, 396, 772].map((x) => (y * figure.info.width + x) * 4);
+    if (
+      starts.every((offset, index) =>
+        figure.data
+          .subarray(offset, offset + 8)
+          .equals(
+            Buffer.from(
+              index === 1
+                ? [0, 0, 0, 255, 0, 0, 0, 255]
+                : [255, 255, 255, 255, 255, 255, 255, 255],
+            ),
+          ),
+      )
+    )
+      hasPanels = true;
+  }
+  assert.ok(hasPanels);
+  assert.deepEqual(
+    await readFile(path.join(output, report.referenceEngine.renders[0].asset)),
+    white,
+  );
+  assert.deepEqual(
+    await readFile(path.join(output, copy.renders[1].asset)),
+    black,
+  );
+  assert.equal(failed.archive, null);
+  assert.equal(failed.paragraphMatch, null);
+  assert.deepEqual(failed.comparison.coverage, { compared: 0, selected: 2 });
+  assert.equal(failed.comparison.distance, null);
+  const markdown = await readFile(path.join(output, "README.md"), "utf8");
+  assert.match(markdown, /Converter rejected this document/u);
+  assert.match(markdown, /Slide\.Export timed out/u);
+  assert.ok(markdown.includes(copy.comparison.pages[0].figure));
+  assert.match(markdown, /Timing click nodes/u);
+});
+
+void test("reveals flattening, dangling relationships, and damaged archives independently of raster differences", async (t) => {
+  const root = await mkdtemp(
+    path.join(tmpdir(), "pptxbench-roundtrip-structures-"),
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const input = path.join(root, "input");
+  const output = path.join(root, "output");
+  const pixel = await sharp({
+    create: { width: 2, height: 2, channels: 3, background: "#fff" },
+  })
+    .png()
+    .toBuffer();
+  const original = fixtureParts();
+  const intact = zipParts(original);
+  const flattened = { ...original };
+  flattened["[Content_Types].xml"] = flattened["[Content_Types].xml"]!.replace(
+    /<Override PartName="\/pkg\/charts\/a\.xml"[^>]*\/>/u,
+    "",
+  );
+  delete flattened["pkg/charts/a.xml"];
+  flattened["pkg/slides/a.xml"] = flattened["pkg/slides/a.xml"]!.replace(
+    /<p:cSld>[\s\S]*<\/p:timing>/u,
+    `<p:cSld><p:spTree><p:pic><p:nvPicPr><p:cNvPr id="2" name="Flattened slide"/></p:nvPicPr>
+        <p:blipFill><d:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="r2"/></p:blipFill>
+      </p:pic></p:spTree></p:cSld>`,
+  );
+  flattened["pkg/slides/b.xml"] = flattened["pkg/slides/b.xml"]!.replace(
+    "!!Item",
+    "Ordinary name",
+  ).replace('<x:morph option="byObject"/>', "<p:fade/>");
+  flattened["pkg/slides/_rels/a.xml.rels"] = flattened[
+    "pkg/slides/_rels/a.xml.rels"
+  ]!.replace(
+    'chart" Target="/pkg/charts/a.xml"',
+    'image" Target="../media/flat%20slide.png"',
+  );
+
+  const broken = {
+    ...original,
+    "pkg/slides/_rels/a.xml.rels": original[
+      "pkg/slides/_rels/a.xml.rels"
+    ]!.replace("../layouts/a.xml", "../layouts/Missing%20Layout.xml").replace(
+      "/pkg/charts/a.xml",
+      "/pkg/charts/missing.xml",
+    ),
+  };
+  const withoutTypes = { ...original, "[Content_Types].xml": "<Broken/>" };
+  const damaged = Buffer.from(intact);
+  const marker = damaged.indexOf(Buffer.from("Hello"));
+  assert.ok(marker > 0);
+  damaged[marker] = 0x5a;
+
+  await put(
+    input,
+    "case.json",
+    JSON.stringify({
+      ...manifest,
+      groups: Object.fromEntries(
+        ["flat", "broken", "types", "damaged"].map((id) => [
+          id,
+          { ...manifest.groups.copy, name: id },
+        ]),
+      ),
+    }),
+  );
+  await put(input, "source.pptx", intact);
+  for (const [id, candidate] of Object.entries({
+    flat: zipParts({ ...flattened, "pkg/media/flat slide.png": pixel }),
+    broken: zipParts(broken),
+    types: zipParts(withoutTypes),
+    damaged,
+  }))
+    await put(input, `candidates/${id}/rebuilt.pptx`, candidate);
+  await put(input, "renders/source/1.png", pixel);
+  await put(input, "renders/flat/1.png", pixel);
+
+  await compare(input, output);
+  const report = JSON.parse(
+    await readFile(path.join(output, "report.json"), "utf8"),
+  );
+  const [flat, disconnected, types, corrupt] = report.groups;
+  assert.equal(flat.comparison.distance, 0);
+  assert.equal(flat.archive.integrity.complete, true);
+  assert.deepEqual(flat.paragraphMatch, {
+    matched: 1,
+    original: 3,
+    rate: 1 / 3,
+  });
+  assert.deepEqual(flat.archive.structure, {
+    slides: 2,
+    slideMasters: 1,
+    slideLayouts: 1,
+    textCharacters: 4,
+    textParagraphs: 1,
+    tables: 0,
+    tableCells: 0,
+    charts: 0,
+    chartSeries: 0,
+    transitionSlides: 1,
+    morphSlides: 0,
+    morphNamedShapes: 0,
+    timingClickNodes: 0,
+  });
+  assert.deepEqual(disconnected.archive.integrity, {
+    zip: true,
+    contentTypes: true,
+    relationships: false,
+    complete: false,
+    missingTargets: [
+      {
+        relationshipPart: "pkg/slides/_rels/a.xml.rels",
+        id: "r1",
+        target: "../layouts/Missing%20Layout.xml",
+        resolvedPart: "pkg/layouts/missing layout.xml",
+      },
+      {
+        relationshipPart: "pkg/slides/_rels/a.xml.rels",
+        id: "r2",
+        target: "/pkg/charts/missing.xml",
+        resolvedPart: "pkg/charts/missing.xml",
+      },
+    ],
+    invalidParts: [],
+  });
+  assert.equal(types.archive.integrity.zip, true);
+  assert.equal(types.archive.integrity.contentTypes, false);
+  assert.equal(types.archive.integrity.relationships, true);
+  assert.deepEqual(types.archive.integrity.invalidParts, [
+    "[Content_Types].xml",
+  ]);
+  assert.equal(types.archive.structure, null);
+  assert.equal(corrupt.archive.integrity.zip, false);
+  assert.equal(corrupt.archive.integrity.complete, false);
+  assert.match(corrupt.archive.integrity.zipError, /checksum mismatch/u);
+  assert.equal(corrupt.archive.structure, null);
+  assert.equal(corrupt.paragraphMatch, null);
+  const markdown = await readFile(path.join(output, "README.md"), "utf8");
+  assert.match(markdown, /targets missing part \/pkg\/charts\/missing\.xml/u);
+  assert.match(markdown, /ZIP checksum mismatch/u);
 });
