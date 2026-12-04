@@ -13,6 +13,8 @@ export type OoxmlStructure = {
   slideLayouts: number;
   textCharacters: number;
   textParagraphs: number;
+  fontSelections: number;
+  locatedShapes: number;
   tables: number;
   tableCells: number;
   charts: number;
@@ -30,6 +32,8 @@ export function emptyOoxmlStructure(): OoxmlStructure {
     slideLayouts: 0,
     textCharacters: 0,
     textParagraphs: 0,
+    fontSelections: 0,
+    locatedShapes: 0,
     tables: 0,
     tableCells: 0,
     charts: 0,
@@ -41,7 +45,7 @@ export function emptyOoxmlStructure(): OoxmlStructure {
   };
 }
 
-function paragraph(node: Xml) {
+export function paragraph(node: Xml) {
   let value = "";
   for (const item of descendants(node)) {
     if (is(item, ns.a, "t")) value += item.text;

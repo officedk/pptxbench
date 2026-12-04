@@ -3,12 +3,14 @@ import {
   type Hotspot,
   type OoxmlProbe,
   type Size,
+  type matchFontSelections,
   type matchParagraphs,
+  type matchShapeGeometry,
   type pageMetric,
 } from "@pptxbench/core";
 
 export type Participant = { name: string; version: string; note: string };
-export type Archive = Omit<OoxmlProbe, "paragraphs">;
+export type Archive = Pick<OoxmlProbe, "integrity" | "structure">;
 export type Render = { page: number } & (
   | Exclude<Capture, { status: "ok" }>
   | { status: "ok"; asset: string }
@@ -24,6 +26,8 @@ export type Group = Participant & {
   conversionFailure?: string | undefined;
   archive: Archive | null;
   paragraphMatch: ReturnType<typeof matchParagraphs> | null;
+  fontMatch: ReturnType<typeof matchFontSelections> | null;
+  shapeGeometry: ReturnType<typeof matchShapeGeometry> | null;
   renders: Render[];
   comparison: ReturnType<typeof averagePages> & { pages: PageDistance[] };
 };

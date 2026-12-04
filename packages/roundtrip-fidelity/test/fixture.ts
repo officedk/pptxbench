@@ -51,9 +51,10 @@ export function fixtureParts(): Record<string, string> {
         .join("")}
     </Types>`,
     "_rels/.rels": rels(rel("r1", "officeDocument", "pkg/deck.xml")),
-    "pkg/deck.xml": `<p:presentation xmlns:p="${presentation}" xmlns:r="${relationship}">
+    "pkg/deck.xml": `<p:presentation xmlns:p="${presentation}" xmlns:r="${relationship}" xmlns:d="${drawing}">
       <p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="r3"/></p:sldMasterIdLst>
       <p:sldIdLst><p:sldId id="256" r:id="r1"/><p:sldId id="257" r:id="r2"/></p:sldIdLst>
+      <p:defaultTextStyle><d:defPPr><d:defRPr><d:latin typeface="Fixture Latin"/></d:defRPr></d:defPPr></p:defaultTextStyle>
     </p:presentation>`,
     "pkg/_rels/deck.xml.rels": rels(
       rel("r1", "slide", "slides/a.xml") +
@@ -63,7 +64,7 @@ export function fixtureParts(): Record<string, string> {
     "pkg/masters/a.xml": `<p:sldMaster xmlns:p="${presentation}"/>`,
     "pkg/layouts/a.xml": `<p:sldLayout xmlns:p="${presentation}"/>`,
     "pkg/slides/a.xml": slide(
-      `<p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="2" name="!!Item"/></p:nvSpPr><p:txBody>
+      `<p:cSld><p:spTree><p:sp><p:nvSpPr><p:cNvPr id="2" name="!!Item"/></p:nvSpPr><p:spPr><d:xfrm><d:off x="0" y="0"/><d:ext cx="127000" cy="127000"/></d:xfrm></p:spPr><p:txBody>
         <d:p><d:r><d:t> Hello</d:t></d:r><d:r><d:t>   &amp; world </d:t></d:r></d:p>
         <d:p><d:r><d:t>  </d:t></d:r></d:p>
       </p:txBody></p:sp><p:graphicFrame><d:graphic><d:graphicData><d:tbl><d:tr>
@@ -78,7 +79,7 @@ export function fixtureParts(): Record<string, string> {
       </p:tnLst></p:timing>`,
     ),
     "pkg/slides/b.xml": slide(`<p:cSld><p:spTree>
-      <p:sp><p:nvSpPr><p:cNvPr id="2" name="!!Item"/></p:nvSpPr><p:txBody>
+      <p:sp><p:nvSpPr><p:cNvPr id="2" name="!!Item"/></p:nvSpPr><p:spPr><d:xfrm><d:off x="0" y="0"/><d:ext cx="127000" cy="127000"/></d:xfrm></p:spPr><p:txBody>
         <d:p><d:r><d:t>Cell</d:t></d:r></d:p></p:txBody></p:sp>
       </p:spTree></p:cSld><mc:AlternateContent>
         <mc:Choice Requires="x"><p:transition><x:morph option="byObject"/></p:transition></mc:Choice>
