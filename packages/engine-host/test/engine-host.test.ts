@@ -88,7 +88,10 @@ void test("exports native PNG bytes and rasterizes selected PDF pages at the req
       response.end(powerPoint);
     } else {
       assert.equal(url.searchParams.get("pages"), "2");
-      response.writeHead(200, { "Content-Type": "application/pdf" });
+      response.writeHead(200, {
+        "Content-Type": "application/pdf",
+        "X-Pptx-Slide-Count": "2",
+      });
       response.end(pdf);
     }
   });

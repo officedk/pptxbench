@@ -194,7 +194,12 @@ export class EngineHost {
     try {
       const contentType = response.headers.get("Content-Type");
       if (engine === "wps" && contentType === "application/pdf") {
-        const slides = await rasterizePdf(data, options);
+        const pageCount = response.headers.get("X-Pptx-Slide-Count");
+        const slides = await rasterizePdf(
+          data,
+          options,
+          pageCount === null ? undefined : Number(pageCount),
+        );
         return {
           slides,
           exportDescription:

@@ -4,14 +4,23 @@ import type { ExportedSlide, SlideExportOptions } from "./index.ts";
 export async function rasterizePdf(
   pdf: Uint8Array,
   { width, height, pages }: SlideExportOptions,
+  expectedPageCount?: number,
 ): Promise<ExportedSlide[]> {
   const { ColorSpace, Document, DrawDevice, Matrix, Pixmap } =
     await import("mupdf");
   const document = Document.openDocument(pdf, "application/pdf");
   try {
+    const pageCount = document.countPages();
+    if (
+      pageCount === 0 ||
+      (expectedPageCount !== undefined && expectedPageCount !== pageCount)
+    ) {
+      throw new Error(
+        "The PDF page count does not match the exported document.",
+      );
+    }
     return (
-      pages ??
-      Array.from({ length: document.countPages() }, (_, index) => index + 1)
+      pages ?? Array.from({ length: pageCount }, (_, index) => index + 1)
     ).map((page) => {
       const source = document.loadPage(page - 1);
       try {
