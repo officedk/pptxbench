@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cp, mkdtemp, readFile, stat } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { cp, readFile, stat } from "node:fs/promises";
+import { resolve } from "node:path";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
@@ -10,26 +10,20 @@ const exec = promisify(execFile);
 export async function putArtifact(
   input: string,
   destination: string,
-  staging: string,
 ): Promise<string> {
   const source = resolve(input);
   const info = await stat(source);
   if (info.isDirectory()) {
-    const packing = await mkdtemp(join(staging, "npm-pack-"));
-    const { stdout } = await exec(
-      "npm",
-      [
-        "pack",
-        source,
-        "--pack-destination",
-        packing,
-        "--ignore-scripts",
-        "--json",
-      ],
-      { cwd: staging },
-    );
-    const [{ filename }] = JSON.parse(stdout) as [{ filename: string }];
-    await cp(join(packing, filename), destination);
+    // pnpm resolves the source workspace's catalog and workspace dependency specifiers.
+    await exec("pnpm", [
+      "--dir",
+      source,
+      "--config.ignore-scripts=true",
+      "pack",
+      "--out",
+      destination,
+      "--silent",
+    ]);
   } else {
     if (!info.isFile() || !source.endsWith(".tgz"))
       throw new Error(

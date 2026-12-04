@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import type { WorkflowRun } from "../src/index.ts";
+import type { WorkflowRun } from "../src/workflow.ts";
 
 export const canvas = { width: 1280, height: 720 };
 export const unitsPerInch = 96;

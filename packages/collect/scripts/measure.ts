@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { setTimeout } from "node:timers";
 import { promisify } from "node:util";
 
-import type { WorkflowRun, WorkflowSample } from "../src/index.ts";
+import type { WorkflowRun, WorkflowSample } from "../src/workflow.ts";
 import { verifyPreviews } from "./previews.ts";
 import { createProject } from "./project.ts";
 import type { CompletedRound, Round, RoundResult } from "./workflow-worker.ts";
