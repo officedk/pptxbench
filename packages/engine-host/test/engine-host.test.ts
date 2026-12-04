@@ -337,6 +337,79 @@ void test("the CLI reports successful and blocked preflight as structured JSON",
   });
 });
 
+void test("the CLI uses explicit SSH settings and retains defaults when the flags are omitted", async (context) => {
+  const folder = await mkdtemp(join(tmpdir(), "engine-host-cli-ssh-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const argumentsLog = join(folder, "arguments.json");
+  await writeFile(
+    join(folder, "ssh"),
+    `#!${process.execPath}
+require("node:fs").writeFileSync(${JSON.stringify(argumentsLog)}, JSON.stringify(process.argv.slice(2)));
+process.exitCode = 23;
+`,
+    { mode: 0o700 },
+  );
+  const requirements = join(folder, "requirements.json");
+  await writeFile(requirements, JSON.stringify({ fonts: [] }));
+  const index = import.meta.resolve("@pptxbench/engine-host");
+  const cli = fileURLToPath(
+    new URL(index.endsWith(".ts") ? "cli.ts" : "cli.js", index),
+  );
+  const command = [
+    ...process.execArgv,
+    "--disable-warning=ExperimentalWarning",
+    cli,
+    "preflight",
+    "powerpoint",
+    "--endpoint",
+    "ssh://account@example.test:2222",
+    "--requirements",
+    requirements,
+  ];
+  const env = { ...process.env, PATH: `${folder}:${process.env.PATH ?? ""}` };
+  delete env.PPTX_ENGINE_SSH_KEY;
+  delete env.PPTX_ENGINE_POWERPOINT_PORT;
+  delete env.PPTX_ENGINE_WPS_PORT;
+  const run = promisify(execFile);
+  for (const [flags, key, ports] of [
+    [[], undefined, [49321, 49322]],
+    [
+      [
+        "--ssh-key",
+        "/example/test-key",
+        "--powerpoint-port",
+        "51001",
+        "--wps-port",
+        "51002",
+      ],
+      "/example/test-key",
+      [51001, 51002],
+    ],
+  ] as const) {
+    await assert.rejects(
+      run(process.execPath, [...command, ...flags], { env }),
+      (error) => {
+        assert.ok(error && typeof error === "object" && "stderr" in error);
+        const { code, details } = JSON.parse(String(error.stderr));
+        assert.equal(code, "ssh");
+        assert.equal(details.code, 23);
+        return true;
+      },
+    );
+    const args: string[] = JSON.parse(await readFile(argumentsLog, "utf8"));
+    assert.deepEqual(
+      args.flatMap((arg, i) => (arg === "-i" ? [args[i + 1]] : [])),
+      key === undefined ? [] : [key],
+    );
+    assert.deepEqual(
+      args.flatMap((arg, i) =>
+        arg === "-L" ? [Number(args[i + 1]?.split(":").at(-1))] : [],
+      ),
+      ports,
+    );
+  }
+});
+
 void test("shares one SSH connection across concurrent requests for both Windows engines", async (context) => {
   const expected = { osVersion: "10.0.26200", version: "16.0.1.2", fonts: [] };
   const server = createServer((request, response) => {

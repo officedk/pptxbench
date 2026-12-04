@@ -132,9 +132,7 @@ async function run(args: string[]): Promise<void> {
         );
     }
   }
-  const host = new EngineHost(
-    values.endpoint ? { endpoint: values.endpoint } : {},
-  );
+  const host = new EngineHost(connection);
   try {
     switch (command) {
       case "preflight":
