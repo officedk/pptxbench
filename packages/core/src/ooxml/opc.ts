@@ -4,6 +4,8 @@ import { attribute, is, ns, parseXml } from "./xml.ts";
 
 export const contentTypesPart = "[Content_Types].xml";
 export const rootRels = "_rels/.rels";
+export const relationshipContentType =
+  "application/vnd.openxmlformats-package.relationships+xml";
 
 export function partKey(name: string): string {
   return name

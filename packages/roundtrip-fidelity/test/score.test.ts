@@ -44,7 +44,7 @@ void test("recognizes native editable structures in an intact round trip", async
     transitionSlides: 1,
     morphSlides: 1,
     morphNamedShapes: 2,
-    timingClickNodes: 1,
+    timingClickNodes: 3,
   });
   assert.deepEqual(report.groups[0].archive, report.source);
   assert.deepEqual(report.groups[0].paragraphMatch, {
@@ -206,7 +206,13 @@ void test("reveals flattening, dangling relationships, and damaged archives inde
       "/pkg/charts/missing.xml",
     ),
   };
-  const withoutTypes = { ...original, "[Content_Types].xml": "<Broken/>" };
+  const wrongRelationshipType = {
+    ...original,
+    "[Content_Types].xml": original["[Content_Types].xml"]!.replace(
+      "application/vnd.openxmlformats-package.relationships+xml",
+      "application/xml",
+    ),
+  };
   const damaged = Buffer.from(intact);
   const marker = damaged.indexOf(Buffer.from("Hello"));
   assert.ok(marker > 0);
@@ -229,7 +235,7 @@ void test("reveals flattening, dangling relationships, and damaged archives inde
   for (const [id, candidate] of Object.entries({
     flat: zipParts({ ...flattened, "pkg/media/flat slide.png": pixel }),
     broken: zipParts(broken),
-    types: zipParts(withoutTypes),
+    types: zipParts(wrongRelationshipType),
     damaged,
   }))
     await put(input, `candidates/${id}/rebuilt.pptx`, candidate);
@@ -290,7 +296,7 @@ void test("reveals flattening, dangling relationships, and damaged archives inde
   assert.deepEqual(types.archive.integrity.invalidParts, [
     "[Content_Types].xml",
   ]);
-  assert.equal(types.archive.structure, null);
+  assert.deepEqual(types.archive.structure, report.source.structure);
   assert.equal(corrupt.archive.integrity.zip, false);
   assert.equal(corrupt.archive.integrity.complete, false);
   assert.match(corrupt.archive.integrity.zipError, /checksum mismatch/u);

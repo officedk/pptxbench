@@ -7,6 +7,7 @@ import {
   partKey,
   readContentTypes,
   readRelationships,
+  relationshipContentType,
   rootRels,
   type MissingTarget,
   type Relation,
@@ -87,9 +88,15 @@ export async function probeOoxml(bytes: Uint8Array): Promise<OoxmlProbe> {
     const parsed = readContentTypes(declaration);
     types = parsed;
     integrity.contentTypes =
-      Array.from(entries.keys()).every(
-        (key) => key === typesPartKey || parsed.lookup(key) !== undefined,
-      ) && Array.from(parsed.overrides.keys()).every((key) => entries.has(key));
+      Array.from(entries.keys()).every((key) => {
+        if (key === typesPartKey) return true;
+        const type = parsed.lookup(key)?.toLowerCase();
+        return (
+          type !== undefined &&
+          (type === relationshipContentType) === isRelationshipPart(key)
+        );
+      }) &&
+      Array.from(parsed.overrides.keys()).every((key) => entries.has(key));
     if (!integrity.contentTypes) invalidParts.add(contentTypesPart);
   } catch {
     invalidParts.add(contentTypesPart);

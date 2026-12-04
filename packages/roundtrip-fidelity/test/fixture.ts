@@ -35,7 +35,8 @@ export function fixtureParts(): Record<string, string> {
     `<Relationship Id="${id}" Type="${relationship}/${kind}" Target="${target}"/>`;
   const slide = (children: string) =>
     `<p:sld xmlns:p="${presentation}" xmlns:d="${drawing}"
-        xmlns:x="http://schemas.microsoft.com/office/powerpoint/2015/09/main">
+        xmlns:x="http://schemas.microsoft.com/office/powerpoint/2015/09/main"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006">
        ${children}
      </p:sld>`;
   return {
@@ -68,13 +69,21 @@ export function fixtureParts(): Record<string, string> {
       </p:txBody></p:sp><p:graphicFrame><d:graphic><d:graphicData><d:tbl><d:tr>
         <d:tc><d:txBody><d:p><d:r><d:t>Cell</d:t></d:r></d:p></d:txBody></d:tc><d:tc/>
       </d:tr></d:tbl></d:graphicData></d:graphic></p:graphicFrame></p:spTree></p:cSld>
-      <p:timing><p:tnLst><p:par><p:cTn id="1" nodeType="clickEffect"/>
-      </p:par></p:tnLst></p:timing>`,
+      <p:timing><p:tnLst>
+        <p:par><p:cTn id="1" nodeType="clickEffect"/></p:par>
+        <p:par><p:cTn id="2" nodeType="clickPar"><p:childTnLst>
+          <p:par><p:cTn id="3" nodeType="clickEffect"/></p:par>
+        </p:childTnLst></p:cTn></p:par>
+        <p:par><p:cTn id="4" nodeType="clickPar"/></p:par>
+      </p:tnLst></p:timing>`,
     ),
     "pkg/slides/b.xml": slide(`<p:cSld><p:spTree>
       <p:sp><p:nvSpPr><p:cNvPr id="2" name="!!Item"/></p:nvSpPr><p:txBody>
         <d:p><d:r><d:t>Cell</d:t></d:r></d:p></p:txBody></p:sp>
-      </p:spTree></p:cSld><p:transition><x:morph option="byObject"/></p:transition>`),
+      </p:spTree></p:cSld><mc:AlternateContent>
+        <mc:Choice Requires="x"><p:transition><x:morph option="byObject"/></p:transition></mc:Choice>
+        <mc:Fallback><p:transition><p:fade/></p:transition></mc:Fallback>
+      </mc:AlternateContent>`),
     "pkg/slides/_rels/a.xml.rels": rels(
       rel("r1", "slideLayout", "../layouts/a.xml") +
         rel("r2", "chart", "/pkg/charts/a.xml") +
