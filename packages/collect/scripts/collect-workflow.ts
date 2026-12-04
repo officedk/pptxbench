@@ -1,21 +1,14 @@
 import { execFile, spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
-import {
-  cp,
-  lstat,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  stat,
-} from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { cp, lstat, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs, promisify } from "node:util";
 
 import { compare } from "@pptxbench/workflow-perf";
+
+import { putArtifact } from "./local-artifact.ts";
 
 const exec = promisify(execFile);
 const packageDirectory = fileURLToPath(new URL("../", import.meta.url));
@@ -33,41 +26,6 @@ async function dockerStream(args: string[]): Promise<void> {
       else reject(new Error(`docker ${args[0]} failed: ${code ?? signal}`));
     });
   });
-}
-
-async function putArtifact(
-  input: string,
-  destination: string,
-  staging: string,
-): Promise<string> {
-  const source = resolve(input);
-  const info = await stat(source);
-  if (info.isDirectory()) {
-    const packing = await mkdtemp(join(staging, "npm-pack-"));
-    const { stdout } = await exec(
-      "npm",
-      [
-        "pack",
-        source,
-        "--pack-destination",
-        packing,
-        "--ignore-scripts",
-        "--json",
-      ],
-      { cwd: staging },
-    );
-    const [{ filename }] = JSON.parse(stdout) as [{ filename: string }];
-    await cp(join(packing, filename), destination);
-  } else {
-    if (!info.isFile() || !source.endsWith(".tgz"))
-      throw new Error(
-        `Expected a .tgz artifact or package directory: ${source}`,
-      );
-    await cp(source, destination);
-  }
-  return createHash("sha256")
-    .update(await readFile(destination))
-    .digest("hex");
 }
 
 async function run(): Promise<void> {
