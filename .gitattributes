@@ -2,3 +2,8 @@
 packages/*/cases/** -text
 packages/*/cases/*/licenses/*.txt whitespace=-trailing-space
 packages/collect/assets/presentation-sdk-lock.json -text
+
+# pnpm ties patches to their checked-out bytes in the lockfile.
+packages/tooling-config/vendor/tssae-wasi/*.patch text eol=lf
+# The upstream Rust diff uses a single space on blank context lines.
+packages/tooling-config/vendor/tssae-wasi/wasm-entry.diff text eol=lf whitespace=-blank-at-eol
