@@ -6,8 +6,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { collectWorkflow } from "@pptxbench/collect";
+import { collectWorkflow, type WorkflowRun } from "@pptxbench/collect";
 import { compare } from "@pptxbench/workflow-perf";
+
+import { skillSummary, verifySummary } from "../scripts/inspection.ts";
+import { createProject } from "../scripts/project.ts";
 
 const environment = {
   cpu: "Example processor",
@@ -24,6 +27,63 @@ const versions = {
   "pptxdk-cli": "0.3.1",
   "pptxdk-sdk": "0.3.1",
 };
+
+const skillMarkdown = `<!-- Slide number: 1 -->
+Relay 01 - Operations brief
+Operations update.
+Observed availability is 45 percent in the northern sector.
+
+| Sector | Observed | Target |
+| --- | --- | --- |
+| North | 45 | 64 |
+| East | 56 | 69 |
+| South | 67 | 74 |
+| West | 78 | 79 |
+
+### Chart 1
+
+| Category | Observed | Target |
+| --- | --- | --- |
+| North | 45 | 64 |
+| East | 56 | 69 |
+| South | 67 | 74 |
+| West | 78 | 79 |
+`;
+
+async function sampleWorkflow(run: WorkflowRun, markdown: string) {
+  const {
+    group,
+    mode,
+    track,
+    workload,
+    pages,
+    slideCount,
+    warmupRuns,
+    sampleRuns,
+  } = run;
+  assert.equal(warmupRuns, mode === "cold" ? 0 : 1);
+  if (
+    group === "anthropic-pptx-skill" &&
+    track === "create-and-qa" &&
+    workload === "brief"
+  ) {
+    verifySummary(createProject(run).pages, skillSummary(markdown));
+  }
+  return Array.from({ length: sampleRuns }, () => ({
+    totalNs: 100_000_000,
+    phases: {
+      generate: 30_000_000,
+      validate: group === "anthropic-pptx-skill" ? 10_000_000 : 0,
+      render: 30_000_000,
+      inspect: 10_000_000,
+    },
+    peakRssBytes: 4096,
+    artifacts: {
+      slideCount,
+      pages: pages.map((page) => ({ page, width: 2000, height: 1125 })),
+    },
+  }));
+}
 
 void test("starts collection with a public SDK artifact and an output path", async (t) => {
   const output = await mkdtemp(join(tmpdir(), "pptxbench-collect-existing-"));
@@ -52,23 +112,7 @@ void test("collects all workload sizes and startup modes into a scoreable input 
   await collectWorkflow(input, {
     environment,
     versions,
-    async sample({ group, mode, pages, slideCount, warmupRuns, sampleRuns }) {
-      assert.equal(warmupRuns, mode === "cold" ? 0 : 1);
-      return Array.from({ length: sampleRuns }, () => ({
-        totalNs: 100_000_000,
-        phases: {
-          generate: 30_000_000,
-          validate: group === "anthropic-pptx-skill" ? 10_000_000 : 0,
-          render: 30_000_000,
-          inspect: 10_000_000,
-        },
-        peakRssBytes: 4096,
-        artifacts: {
-          slideCount,
-          pages: pages.map((page) => ({ page, width: 2000, height: 1125 })),
-        },
-      }));
-    },
+    sample: (run) => sampleWorkflow(run, skillMarkdown),
   });
 
   const report = await compare(input, output);
@@ -103,6 +147,24 @@ void test("collects all workload sizes and startup modes into a scoreable input 
       );
     }
   }
+});
+
+void test("leaves no input package when shared content inspection rejects a table header", async (t) => {
+  const root = await mkdtemp(
+    join(tmpdir(), "pptxbench-collect-invalid-table-"),
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const input = join(root, "input");
+  const markdown = skillMarkdown.replace("| Sector |", "| Wrong |");
+  await assert.rejects(
+    collectWorkflow(input, {
+      environment,
+      versions,
+      sample: (run) => sampleWorkflow(run, markdown),
+    }),
+    /Unexpected native table on slide 1: .*"Wrong"/u,
+  );
+  await assert.rejects(stat(input), { code: "ENOENT" });
 });
 
 void test("leaves no input package when the sampler omits a formal run", async (t) => {

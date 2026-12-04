@@ -125,7 +125,9 @@ export function measureShapeGeometry(
   const origin = offset(transforms, "off");
   const size = extent(transforms, "ext");
   const box = origin && size ? { ...origin, cx: size.x, cy: size.y } : null;
-  const ph = placeholder(shape);
+  // A slide can omit the type when its index identifies a layout placeholder.
+  const ph =
+    (inherited.layout && placeholder(inherited.layout)) ?? placeholder(shape);
   const rawName = attribute(
     child(nonvisual(shape), ns.p, "cNvPr") ?? shape,
     "name",
