@@ -57,7 +57,7 @@ export async function prepareSdk(
 ): Promise<PresentationHosts["pptxdk"]> {
   await mkdir(staging);
   const stagedArtifact = join(staging, "pptxdk.tgz");
-  const artifactSha256 = await putArtifact(artifact, stagedArtifact, staging);
+  const artifactSha256 = await putArtifact(artifact, stagedArtifact);
   await writeFile(
     join(staging, "package.json"),
     JSON.stringify({
