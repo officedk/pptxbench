@@ -141,3 +141,10 @@ export async function collectWorkflow(
     throw error;
   }
 }
+
+export {
+  collectPresentation,
+  type PresentationBenchmark,
+  type PresentationCase,
+  type PresentationHosts,
+} from "./presentation.ts";

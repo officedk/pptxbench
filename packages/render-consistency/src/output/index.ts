@@ -15,6 +15,27 @@ import {
   type Report,
 } from "./model.ts";
 
+async function mapPages<Page, Result>(
+  pages: readonly Page[],
+  work: (page: Page, index: number) => Promise<Result>,
+): Promise<Result[]> {
+  const batchSize = 4;
+  const values: Result[] = [];
+  for (let start = 0; start < pages.length; start += batchSize) {
+    // Bound concurrent raster work and drain every write before staging cleanup.
+    const batch = await Promise.allSettled(
+      pages
+        .slice(start, start + batchSize)
+        .map(async (page, offset) => work(page, start + offset)),
+    );
+    for (const result of batch) {
+      if (result.status === "rejected") throw result.reason;
+      values.push(result.value);
+    }
+  }
+  return values;
+}
+
 /** Write and verify a new, private staging directory, retaining original PNG bytes. */
 export async function writeSample(
   root: string,
@@ -54,27 +75,29 @@ export async function writeSample(
       b = input.groups.findIndex((g) => g.id === pair.right);
     const left = input.groups[a]!,
       right = input.groups[b]!;
-    const entries: Report["pairs"][number]["pages"] = [];
-    for (const { differences, ...result } of pages) {
-      const { page } = result;
-      const l = left.images.get(page),
-        r = right.images.get(page);
-      if (l?.status !== "ok" || r?.status !== "ok")
-        throw new Error("Missing pixels for measured slide " + page);
-      const figure = figureAsset(a, b, page);
-      await save(
-        figure,
-        await drawComparison({
-          sample: input.sample,
-          ...result,
-          size: input.size,
-          differences,
-          left: { label: groupLabel(left), rgb: l.rgb },
-          right: { label: groupLabel(right), rgb: r.rgb },
-        }),
-      );
-      entries.push({ ...result, figure });
-    }
+    const entries = await mapPages(
+      pages,
+      async ({ differences, ...result }) => {
+        const { page } = result;
+        const l = left.images.get(page),
+          r = right.images.get(page);
+        if (l?.status !== "ok" || r?.status !== "ok")
+          throw new Error("Missing pixels for measured slide " + page);
+        const figure = figureAsset(a, b, page);
+        await save(
+          figure,
+          await drawComparison({
+            sample: input.sample,
+            ...result,
+            size: input.size,
+            differences,
+            left: { label: groupLabel(left), rgb: l.rgb },
+            right: { label: groupLabel(right), rgb: r.rgb },
+          }),
+        );
+        return { ...result, figure };
+      },
+    );
     report.pairs.push({ ...pair, pages: entries });
   }
   await writeFile(
@@ -136,7 +159,7 @@ export async function validateOutput(root: string): Promise<Report> {
   }
   for (const [i, group] of groups.entries()) {
     requireRelation(group.pages.length === pages.length, "group page count");
-    for (const [j, capture] of group.pages.entries()) {
+    await mapPages(group.pages, async (capture, j) => {
       requireRelation(capture.page === pages[j], "group slide number");
       if (capture.status === "ok") {
         requireRelation(
@@ -145,7 +168,7 @@ export async function validateOutput(root: string): Promise<Report> {
         );
         await verifyPng(capture.asset, true);
       }
-    }
+    });
   }
   requireRelation(
     pairs.length === (groups.length * (groups.length - 1)) / 2,
@@ -184,10 +207,10 @@ export async function validateOutput(root: string): Promise<Report> {
             result.selectedTiles.every((id) => id < grid.columns * grid.rows),
           "selected tiles",
         );
-        await verifyPng(result.figure, false);
         wholePageTotal += result.wholePageDistance;
         total += result.distance;
       }
+      await mapPages(pair.pages, (result) => verifyPng(result.figure, false));
       requireRelation(
         pair.distance === (shared.length ? total / shared.length : null) &&
           pair.wholePageDistance ===

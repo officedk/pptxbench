@@ -242,19 +242,37 @@ importers:
 
   packages/collect:
     dependencies:
+      '@pptxbench/core':
+        specifier: workspace:*
+        version: link:../core
+      '@pptxbench/engine-host':
+        specifier: workspace:*
+        version: link:../engine-host
       '@pptxbench/workflow-perf':
         specifier: workspace:*
         version: link:../workflow-perf
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
+      '@pptxbench/render-consistency':
+        specifier: workspace:*
+        version: link:../render-consistency
+      '@pptxbench/roundtrip-fidelity':
+        specifier: workspace:*
+        version: link:../roundtrip-fidelity
       '@pptxbench/tooling-config':
         specifier: workspace:*
         version: link:../tooling-config
       '@types/node':
         specifier: catalog:node-24
         version: 24.0.15
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       node:
-        specifier: runtime:24.0.0
-        version: runtime:24.0.0
+        specifier: runtime:26.13.1
+        version: runtime:26.13.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.79.0
