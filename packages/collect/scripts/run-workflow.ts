@@ -1,13 +1,12 @@
 import { execFile } from "node:child_process";
-import { createHash } from "node:crypto";
-import { copyFile, readFile, readdir, writeFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import { cpus, release, totalmem } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 
 import { collectWorkflow } from "../src/workflow.ts";
-import { measure, rssIntervalMs } from "./measure.ts";
-import { createProject, fontDirectory, image } from "./project.ts";
+import { measure } from "./measure.ts";
+import { fontDirectory } from "./project.ts";
 
 const exec = promisify(execFile);
 
@@ -27,10 +26,10 @@ async function run(output: string): Promise<void> {
     await readFile(join(runtime, "collect/vendor/pptx.source.json"), "utf8"),
   ) as {
     commit: string;
-    archiveSha256: string;
   };
-  const runtimeLock = await readFile(join(runtime, "package-lock.json"));
-  const resolved = JSON.parse(runtimeLock.toString()) as {
+  const resolved = JSON.parse(
+    await readFile(join(runtime, "package-lock.json"), "utf8"),
+  ) as {
     packages: Record<string, { version: string }>;
   };
   function version(name: string): string {
@@ -55,12 +54,6 @@ async function run(output: string): Promise<void> {
   ) {
     throw new Error(`Unexpected visible fonts: ${visibleFonts.join(", ")}`);
   }
-  const fonts: Record<string, string> = {};
-  for (const font of allowedFonts) {
-    fonts[font] = createHash("sha256")
-      .update(await readFile(new URL(font, fontDirectory)))
-      .digest("hex");
-  }
   const operatingSystem = (await readFile("/etc/os-release", "utf8")).match(
     /^PRETTY_NAME="([^"]+)"/mu,
   )?.[1];
@@ -69,12 +62,10 @@ async function run(output: string): Promise<void> {
 
   const sdkVersion = version("@officedk/pptxdk");
   const artifactSha256 = required("PPTXBENCH_PPTXDK_SHA256");
-  const sdkRevision = process.env.PPTXBENCH_PPTXDK_REVISION;
   const toolVersions = {
     "anthropic-pptx-skill": skill.commit,
     pptxgenjs: version("pptxgenjs"),
     pptxdk: sdkVersion,
-    ...(sdkRevision ? { "pptxdk-revision": sdkRevision } : {}),
     "pptxdk-sha256": artifactSha256,
     "python-pptx": await stdout("python", [
       "-c",
@@ -95,7 +86,6 @@ async function run(output: string): Promise<void> {
       "fontconfig",
     ]),
   };
-  const workloadSources: Record<string, ReturnType<typeof createProject>> = {};
   await collectWorkflow(output, {
     environment: {
       cpu: cpus()[0]!.model,
@@ -103,7 +93,6 @@ async function run(output: string): Promise<void> {
       memoryBytes: totalmem(),
       os: operatingSystem,
       kernel: release(),
-      containerImageDigest: required("PPTXBENCH_BASE_IMAGE_DIGEST"),
       toolVersions,
     },
     versions: {
@@ -114,42 +103,9 @@ async function run(output: string): Promise<void> {
     async sample(batch) {
       const { group, track, workload, mode } = batch;
       console.error(`Collecting ${track}/${workload} ${group} ${mode}`);
-      workloadSources[`${track}/${workload}`] ??= createProject(batch);
       return measure(batch);
     },
   });
-
-  const protocol = {
-    collectorImage: required("PPTXBENCH_COLLECTOR_IMAGE_ID"),
-    skill,
-    fonts,
-    rssIntervalMs,
-    rss: "Sampled sum of VmRSS for the live worker and its descendants. Peaks between observations can be missed.",
-    cold: "One fresh worker per round, timed from launch to inspection completion. The operating-system page cache is shared.",
-    warm: "One persistent SDK worker per track and workload. A fresh document is resolved once per round.",
-    phases: {
-      generate:
-        "Create or revise the full presentation and write PPTX, including the upstream theme patch when applicable.",
-      validate:
-        "Run the upstream skill validator on the written PPTX. For pptxdk, generation performs contract validation and this stage records zero.",
-      render:
-        "Write the PNGs at 150 DPI. The skill converts the full PPTX to PDF before cutting the requested pages.",
-      inspect:
-        "Verify text, table contents, native chart data, and picture descriptions from all slides for creation. Read the fresh target PNG and verify its page and dimensions for revision.",
-    },
-    artifactChecks:
-      "Verify the PPTX slide count and EMU dimensions after each timed run. Verify PNG dimensions from IHDR after creation and during revision inspection.",
-  };
-  await writeFile(
-    join(output, "collection.json"),
-    JSON.stringify(protocol, null, 2) + "\n",
-  );
-  await writeFile(
-    join(output, "projects.json"),
-    JSON.stringify(workloadSources, null, 2) + "\n",
-  );
-  await writeFile(join(output, "runtime-lock.json"), runtimeLock);
-  await copyFile(image, join(output, "relay-network.png"));
 }
 
 const output = process.argv[2];

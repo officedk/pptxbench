@@ -24,6 +24,7 @@ void test("scores each track, workload and startup mode using only its formal ru
   await writeInput(input, manifest);
 
   const report = await compare(input, output);
+  assert.deepEqual(report.environment, manifest.environment);
   const results = report.tracks["create-and-qa"]!.workloads.long!.results;
   assert.deepEqual(
     results.map(({ group, mode, sampleRuns }) => ({ group, mode, sampleRuns })),
@@ -73,6 +74,7 @@ void test("scores each track, workload and startup mode using only its formal ru
     report,
   );
   const markdown = await readFile(path.join(output, "README.md"), "utf8");
+  assert.doesNotMatch(markdown, /Container image/u);
   assert.match(
     markdown,
     /\| warm\s+\| validate\s+\| 0\.00\s+\| 0\.00\s+\| 0\.00\s+\| 0\.0%\s+\|/u,

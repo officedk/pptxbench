@@ -12,7 +12,6 @@ const environment = z.strictObject({
   memoryBytes: positive,
   os: name,
   kernel: name,
-  containerImageDigest: z.string().regex(/^(?:[^\s@]+@)?sha256:[a-f0-9]{64}$/u),
   toolVersions: z.record(groupKeySchema, name),
 });
 const plan = z.strictObject({

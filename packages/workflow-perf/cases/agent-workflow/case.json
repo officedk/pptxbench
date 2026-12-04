@@ -6,12 +6,10 @@
     "memoryBytes": 66471579648,
     "os": "Debian GNU/Linux 12 (bookworm)",
     "kernel": "6.8.0-139-generic",
-    "containerImageDigest": "sha256:5df79989ed685e09f0a98019db4cebfb22fb9df1a53c0161664a011f7ff6b0f1",
     "toolVersions": {
       "anthropic-pptx-skill": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
       "pptxgenjs": "4.0.1",
       "pptxdk": "0.3.1",
-      "pptxdk-revision": "f8d00dd9409db7f3937a29f538d682d123ee36c6",
       "pptxdk-sha256": "8e99bb7fc24505f5e4450f89f0b42a4d992b5a6e9bea69b7457d8c15fc0ae58c",
       "python-pptx": "1.0.2",
       "python": "Python 3.11.2",

@@ -22,7 +22,6 @@ export function workflow(): WorkflowInput {
       memoryBytes: 16_000_000_000,
       os: "Debian 12.10",
       kernel: "6.1.0-32-amd64",
-      containerImageDigest: "debian@sha256:" + "a".repeat(64),
       toolVersions: { node: "24.0.0", libreoffice: "24.2.7.2" },
     },
     baseline: { group: "anthropic-pptx-skill", mode: "cold" },

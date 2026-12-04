@@ -1,6 +1,15 @@
 import { execFile, spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
-import { cp, lstat, mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  copyFile,
+  cp,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,7 +17,7 @@ import { parseArgs, promisify } from "node:util";
 
 import { compare } from "@pptxbench/workflow-perf";
 
-import { putArtifact } from "./local-artifact.ts";
+import { resolveArtifact } from "./local-artifact.ts";
 
 const exec = promisify(execFile);
 const packageDirectory = fileURLToPath(new URL("../", import.meta.url));
@@ -34,8 +43,6 @@ async function run(): Promise<void> {
       pptxdk: { type: "string" },
       output: { type: "string" },
       "base-image": { type: "string" },
-      "pptxdk-revision": { type: "string" },
-      "runtime-lock": { type: "string" },
       help: { type: "boolean" },
     },
   });
@@ -43,8 +50,8 @@ async function run(): Promise<void> {
   if (values.help || !pptxdk || !output) {
     console.log(
       [
-        "Usage: workflow-perf --pptxdk <tgz-or-dir> --output <new-dir>",
-        "       [--base-image <local-image>] [--pptxdk-revision <commit>] [--runtime-lock <file>]",
+        "Usage: workflow-perf --pptxdk <tarball.tgz> --output <new-dir>",
+        "       [--base-image <local-image>]",
       ].join("\n"),
     );
     if (!values.help) process.exitCode = 1;
@@ -58,6 +65,7 @@ async function run(): Promise<void> {
     })
   )
     throw new Error(`Output already exists: ${destination}`);
+  const artifact = await resolveArtifact(pptxdk);
   const staging = await mkdtemp(join(tmpdir(), "pptxbench-collect-"));
   const tag = `pptxbench-workflow-${randomUUID()}`;
   const base = values["base-image"] ?? `${tag}:base`;
@@ -69,16 +77,11 @@ async function run(): Promise<void> {
     const sourceDirectory = join(context, "collect");
     await mkdir(artifactDirectory, { recursive: true });
     await mkdir(join(sourceDirectory, "vendor"), { recursive: true });
-    const sdkSha = await putArtifact(
-      pptxdk,
-      join(artifactDirectory, "pptxdk.tgz"),
-    );
-    const suppliedLock = values["runtime-lock"];
-    if (suppliedLock)
-      await cp(
-        resolve(suppliedLock),
-        join(artifactDirectory, "runtime-lock.json"),
-      );
+    const stagedArtifact = join(artifactDirectory, "pptxdk.tgz");
+    await copyFile(artifact, stagedArtifact);
+    const sdkSha = createHash("sha256")
+      .update(await readFile(stagedArtifact))
+      .digest("hex");
     for (const file of [
       "package.json",
       "src",
@@ -102,17 +105,6 @@ async function run(): Promise<void> {
         join(packageDirectory, "Dockerfile"),
         packageDirectory,
       ]);
-    const baseDigest = await docker([
-      "image",
-      "inspect",
-      "--format",
-      '{{index .Config.Labels "org.opencontainers.image.base.digest"}}',
-      base,
-    ]);
-    if (!/^sha256:[a-f0-9]{64}$/u.test(baseDigest))
-      throw new Error(
-        `Collector image is missing its OCI base digest: ${base}`,
-      );
     await dockerStream([
       "build",
       "--tag",
@@ -121,13 +113,6 @@ async function run(): Promise<void> {
       `BASE_IMAGE=${base}`,
       context,
     ]);
-    const measuredId = await docker([
-      "image",
-      "inspect",
-      "--format",
-      "{{.Id}}",
-      measured,
-    ]);
     container = await docker([
       "create",
       "--init",
@@ -135,13 +120,7 @@ async function run(): Promise<void> {
       "--name",
       tag,
       "--env",
-      `PPTXBENCH_BASE_IMAGE_DIGEST=${baseDigest}`,
-      "--env",
-      `PPTXBENCH_COLLECTOR_IMAGE_ID=${measuredId}`,
-      "--env",
       `PPTXBENCH_PPTXDK_SHA256=${sdkSha}`,
-      "--env",
-      `PPTXBENCH_PPTXDK_REVISION=${values["pptxdk-revision"] ?? ""}`,
       measured,
       "node",
       "collect/scripts/run-workflow.ts",

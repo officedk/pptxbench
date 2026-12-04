@@ -13,7 +13,7 @@ import type { CompletedRound, Round, RoundResult } from "./workflow-worker.ts";
 
 const exec = promisify(execFile);
 const worker = new URL("workflow-worker.ts", import.meta.url);
-export const rssIntervalMs = 10;
+const rssIntervalMs = 10;
 
 function treeRss(root: number): number {
   const tree = new Map<number, { pid: number; bytes: number }[]>();
