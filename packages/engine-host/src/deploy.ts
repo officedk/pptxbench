@@ -16,6 +16,7 @@ const installedAssets = [
   "daemon.ps1",
   "preflight.ps1",
   "presentation.ps1",
+  "wps-display.ps1",
   "Desktop.cs",
 ];
 

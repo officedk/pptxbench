@@ -3,6 +3,12 @@ function Get-ComApplication {
     $info = Get-EngineInfo
     $running = @(Get-Process -Name $info.ProcessName -ErrorAction SilentlyContinue |
         Where-Object { $_.SessionId -eq $script:sessionId })
+    if ($Engine -eq 'wps') {
+        # WPS may share wpp.exe with PDF viewer and desktop workers. Only consider existing COM servers.
+        $running = @($running | Where-Object {
+            (Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine -match '/Automation|-Embedding'
+        })
+    }
     $script:ownsApp = -not $running.Count
     $script:app = [Desktop]::CreatePresentationApplication($info.ClassId, [Environment]::Is64BitProcess)
     try { $script:app.AutomationSecurity = 3 } catch { }
@@ -31,7 +37,7 @@ function Import-Presentation($Request, [string]$Path, [bool]$Visible, [bool]$Rea
     finally { $destination.Dispose() }
     $application = Get-ComApplication
     # COM applications expect MsoTriState values for these three optional flags.
-    $withWindow = if ($Visible) { -1 } else { 0 }
+    $withWindow = if ($Visible -and $Engine -eq 'powerpoint') { -1 } else { 0 }
     $readOnlyFlag = if ($ReadOnly) { -1 } else { 0 }
     try {
         $presentation = $application.Presentations.Open($Path, $readOnlyFlag, 0, $withWindow)
@@ -52,9 +58,9 @@ function Close-Presentation($Presentation) {
 
 function Remove-DesktopSession([string]$Id) {
     $session = $script:sessions[$Id]
-    try {
-        Close-Presentation $session.Presentation
-    } finally {
+    if ($session.WpsDisplay) { Close-WpsDisplay $session }
+    try { Close-Presentation $session.Presentation }
+    finally {
         $script:sessions.Remove($Id)
         Remove-Item -LiteralPath $session.Folder -Recurse -Force
         if (-not $script:sessions.Count) { Release-ComApplication }
@@ -71,15 +77,21 @@ function Get-DesktopSession($Parameters) {
 
 function Get-DocumentWindow($Session) {
     if (-not $Session.Visible) { Fail 'window-unavailable' 'The presentation was opened without a window.' }
+    if ($Engine -eq 'wps') {
+        if ($Session.WpsDirty -or -not (Test-WpsDisplay $Session)) {
+            Close-WpsDisplay $Session
+            if (Test-Path -LiteralPath $Session.WpsDisplay) { Remove-Item -LiteralPath $Session.WpsDisplay -Force }
+            $Session.Presentation.SaveCopyAs($Session.WpsDisplay, 24)
+            Open-WpsDisplay $Session
+        }
+        return $Session.WpsWindow
+    }
     $handles = @(try { $Session.Presentation.Windows.Item(1).HWND } catch { })
     $info = Get-EngineInfo
-    $names = @($info.ProcessName)
-    if ($Engine -eq 'wps') { $names += 'wps' }
-    $processIds = @(Get-Process -Name $names -ErrorAction SilentlyContinue |
+    $processIds = @(Get-Process -Name $info.ProcessName -ErrorAction SilentlyContinue |
         Where-Object { $_.SessionId -eq $script:sessionId } |
         Select-Object -ExpandProperty Id)
     $stem = [IO.Path]::GetFileNameWithoutExtension($Session.Source)
-    # WPS can host the visible editor in a top-level WPS Shell window.
     $handles += @([Desktop]::Windows() | Where-Object {
         [Desktop]::ProcessId($_) -in $processIds -and [Desktop]::Title($_).Contains($stem)
     })
@@ -138,11 +150,12 @@ function Save-EditorFrame($Session, [string]$Path) {
     }
 }
 
-function Find-SlideshowWindow([int[]]$ProcessIds, [string]$Source, [IntPtr]$Editor) {
+function Find-SlideshowWindow([string]$Source, [IntPtr]$Editor) {
     $expectedClass = if ($Engine -eq 'powerpoint') { 'screenClass' } else { 'Qt5QWindowIcon' }
     $stem = [IO.Path]::GetFileNameWithoutExtension($Source)
     $deadline = [Diagnostics.Stopwatch]::StartNew()
     do {
+        $processIds = if ($Engine -eq 'powerpoint') { [Desktop]::ProcessId($Editor) } else { @(Get-WpsProcessIds) }
         foreach ($window in [Desktop]::Windows()) {
             if ($window -eq $Editor -or [Desktop]::ProcessId($window) -notin $ProcessIds -or
                 [Desktop]::ClassName($window) -cne $expectedClass -or
@@ -158,6 +171,10 @@ function Find-SlideshowWindow([int[]]$ProcessIds, [string]$Source, [IntPtr]$Edit
 
 function Save-SlideshowFrames($Session, $Steps, [string]$Folder) {
     $editor = Get-DocumentWindow $Session
+    if ($Engine -eq 'wps') {
+        Save-WpsSlideshowFrames $Session $editor $Steps $Folder
+        return
+    }
     $settings = $Session.Presentation.SlideShowSettings
     $oldShowType = $settings.ShowType
     $oldAdvance = $settings.AdvanceMode
@@ -168,19 +185,17 @@ function Save-SlideshowFrames($Session, $Steps, [string]$Folder) {
         $show = $settings.Run()
         $view = $show.View
         # SlideShowWindow does not expose an HWND on every COM implementation.
-        $window = Find-SlideshowWindow @([Desktop]::ProcessId($editor)) $Session.Source $editor
+        $window = Find-SlideshowWindow $Session.Source $editor
         $frame = 0
         foreach ($step in $Steps) {
             switch -CaseSensitive ($step.action) {
                 'capture' { }
                 'next' { $view.Next() }
                 'previous' { $view.Previous() }
-                'goto' { $view.GotoSlide([int]$step.page, -1) }
+                'goto' { $view.GotoSlide((Get-SlideshowPage $Session $step), -1) }
                 default { Fail 'invalid-slideshow' 'Unknown slideshow step.' }
             }
-            $settle = if ($null -eq $step.settleMs) { 300 } else { [int]$step.settleMs }
-            if ($settle -lt 0) { Fail 'invalid-slideshow' 'Slideshow settling time must be nonnegative.' }
-            Start-Sleep -Milliseconds $settle
+            Wait-SlideshowStep $step
             $frame++
             Save-WindowFrame $window (Join-Path $Folder "$frame.png")
         }
@@ -189,6 +204,20 @@ function Save-SlideshowFrames($Session, $Steps, [string]$Folder) {
         $settings.ShowType = $oldShowType
         $settings.AdvanceMode = $oldAdvance
     }
+}
+
+function Wait-SlideshowStep($Step) {
+    $settle = if ($null -eq $Step.settleMs) { 300 } else { [int]$Step.settleMs }
+    if ($settle -lt 0) { Fail 'invalid-slideshow' 'Slideshow settling time must be nonnegative.' }
+    Start-Sleep -Milliseconds $settle
+}
+
+function Get-SlideshowPage($Session, $Step) {
+    $page = [int]$Step.page
+    if ($page -lt 1 -or $page -gt [int]$Session.Presentation.Slides.Count) {
+        Fail 'invalid-slideshow' 'The slideshow step names a page outside the presentation.'
+    }
+    return $page
 }
 
 function Invoke-ComExpression($Session, $Expression) {
@@ -207,12 +236,15 @@ function Invoke-ComExpression($Session, $Expression) {
         switch ($operation[0]) {
             'get' { $value = $value.$member }
             'set' {
+                $Session.WpsDirty = $true
                 Assert-Scalar $step.value
                 $value.$member = $step.value
                 $value = $step.value
             }
             'call' {
-                $arguments = @($step.args | Where-Object { $null -ne $_ })
+                $Session.WpsDirty = $true
+                $arguments = [object[]]$step.args
+                if ($null -eq $arguments) { $arguments = @() }
                 foreach ($argument in $arguments) { Assert-Scalar $argument }
                 $value = $value.$member.Invoke($arguments)
             }

@@ -22,6 +22,7 @@ function Fail([string]$Code, [string]$Message, $Details) {
 
 . (Join-Path $PSScriptRoot 'preflight.ps1')
 . (Join-Path $PSScriptRoot 'presentation.ps1')
+. (Join-Path $PSScriptRoot 'wps-display.ps1')
 
 function Send-Json($Response, [int]$Status, $Value) {
     $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $Value -Depth 10 -Compress))
@@ -114,14 +115,24 @@ function Invoke-Open($Request, $Response) {
     $visible = $Request.QueryString['visible'] -ne 'false'
     $presentation = $null
     $registered = $false
+    $session = @{ Visible = $visible; Folder = $folder; Source = $source }
     try {
         $presentation = Import-Presentation $Request $source $visible $false
+        $session.Presentation = $presentation
+        if ($Engine -eq 'wps' -and $visible) {
+            $session.WpsDisplay = Join-Path $folder "display-$id.pptx"
+            Copy-Item -LiteralPath $source -Destination $session.WpsDisplay
+            Open-WpsDisplay $session
+        }
         Send-Json $Response 200 @{ sessionId = $id; slideCount = [int]$presentation.Slides.Count }
-        $script:sessions[$id] = @{ Presentation = $presentation; Visible = $visible; Folder = $folder; Source = $source }
+        $script:sessions[$id] = $session
         $registered = $true
     } finally {
         if (-not $registered) {
-            try { Close-Presentation $presentation }
+            try {
+                try { if ($session.WpsDisplay) { Close-WpsDisplay $session } }
+                finally { Close-Presentation $presentation }
+            }
             finally {
                 Remove-Item -LiteralPath $folder -Recurse -Force
                 if (-not $script:sessions.Count) { Release-ComApplication }
