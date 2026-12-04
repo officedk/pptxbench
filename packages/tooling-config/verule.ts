@@ -7,6 +7,7 @@ export default defineConfig({
     "tsconfig.json",
     "packages/tooling-config/tsconfig.json",
     "packages/render-consistency/tsconfig.json",
+    "packages/engine-host/tsconfig.json",
   ],
   rules: [packageFsBoundary],
 });
