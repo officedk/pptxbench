@@ -69,7 +69,10 @@ export function connection(options: EngineHostOptions): Connection {
   };
 }
 
-export function sshArguments({ endpoint, key }: Connection): {
+export function sshArguments(
+  { endpoint, key }: Connection,
+  command: "ssh" | "scp" = "ssh",
+): {
   options: string[];
   target: string;
 } {
@@ -88,9 +91,13 @@ export function sshArguments({ endpoint, key }: Connection): {
     "ConnectTimeout=10",
   ];
   if (key) options.push("-i", key);
-  if (endpoint.port) options.push("-p", endpoint.port);
-  if (endpoint.username)
-    options.push("-l", decodeURIComponent(endpoint.username));
+  if (endpoint.port)
+    options.push(command === "ssh" ? "-p" : "-P", endpoint.port);
+  if (endpoint.username) {
+    const user = decodeURIComponent(endpoint.username);
+    if (command === "ssh") options.push("-l", user);
+    else options.push("-o", `User=${user}`);
+  }
   return { options, target: endpoint.hostname.replace(/^\[|\]$/g, "") };
 }
 
