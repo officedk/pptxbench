@@ -87,7 +87,7 @@ function workloadSummary(
         {
           type: "image",
           url: chartPath,
-          alt: `Latency and peak RSS for ${workload.name}`,
+          alt: `Latency, peak RSS, and stage timings for ${workload.name}`,
         },
       ],
     },
