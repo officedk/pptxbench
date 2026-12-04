@@ -1,0 +1,135 @@
+diff --git a/dist/binary.js b/dist/binary.js
+index 636383612bbcd9457fec4d91380ab91e11ddeaef..7b63ec77bb5adbfcbe8e41f9b59984afff605bf0 100644
+--- a/dist/binary.js
++++ b/dist/binary.js
+@@ -1,4 +1,15 @@
++import { existsSync } from "node:fs";
+ import { fileURLToPath } from "node:url";
+-const executableName = process.platform === "win32" ? "tssae-engine.exe" : "tssae-engine";
+-/** Absolute path to the host executable installed by this package's build. */
+-export const engineExecutablePath = fileURLToPath(new URL(`../dist/bin/${executableName}`, import.meta.url));
++
++function canRunNativeEngine() {
++    if (process.platform !== "linux" || process.arch !== "x64") return false;
++    // The packaged ELF requires this interpreter and GLIBC_2.34.
++    const version = process.report.getReport().header.glibcVersionRuntime;
++    const [major, minor] = (version ?? "").split(".").map(Number);
++    return (major > 2 || (major === 2 && minor >= 34)) && existsSync("/lib64/ld-linux-x86-64.so.2");
++}
++
++export const usesWasi = !canRunNativeEngine();
++export const engineCommand = usesWasi
++    ? [process.execPath, "--disable-warning=ExperimentalWarning", fileURLToPath(import.meta.resolve("@pptxbench/tssae-wasi/launch"))]
++    : [fileURLToPath(new URL("./bin/tssae-engine", import.meta.url))];
+diff --git a/dist/engine-client.js b/dist/engine-client.js
+index bf1bb47c425fb1898a169d34798e8f933d5dd798..a8f19a6e9353b69f38c61feb57b358833cfef7f1 100644
+--- a/dist/engine-client.js
++++ b/dist/engine-client.js
+@@ -1,7 +1,18 @@
+ import { spawn } from "node:child_process";
+ import { performance } from "node:perf_hooks";
+-import { engineExecutablePath } from "./binary.js";
++import { isAbsolute, relative, resolve, sep } from "node:path";
++import { engineCommand, usesWasi } from "./binary.js";
+ import { TssaeError } from "./types.js";
++const workspaceMount = "/fixture";
++
++function guestRelativePath(cwd, path) {
++    const suffix = relative(cwd, resolve(cwd, path));
++    if (suffix === ".." || suffix.startsWith(".." + sep) || isAbsolute(suffix)) {
++        throw new TssaeError("INVALID_CONFIG", `Path is outside the analysis workspace: ${path}`);
++    }
++    return suffix.split(sep).join("/") || ".";
++}
++
+ function mapEngineErrorCode(code) {
+     switch (code) {
+         case "PROJECT_LOAD_ERROR":
+@@ -22,8 +33,12 @@ export class EngineClient {
+     #stdoutBuffer = Buffer.alloc(0);
+     #nextId = 1;
+     #closed = false;
+-    constructor() {
+-        this.#child = spawn(engineExecutablePath, ["serve", "--stdio"], {
++    #cwd;
++    constructor(cwd) {
++        this.#cwd = cwd;
++        const [command, ...args] = engineCommand;
++        this.#child = spawn(command, [...args, "serve", "--stdio"], {
++            ...(usesWasi ? { cwd } : {}),
+             stdio: ["pipe", "pipe", "pipe"],
+         });
+         this.#child.stderr.setEncoding("utf8");
+@@ -95,6 +110,17 @@ export class EngineClient {
+             });
+         }
+         if (parsed.ok) {
++            if (usesWasi) {
++                // The Node client reads package summaries through host filesystem paths.
++                for (const pkg of parsed.result?.resolvedPackages ?? []) {
++                    if (pkg.packageRoot === workspaceMount) {
++                        pkg.packageRoot = this.#cwd;
++                    } else if (pkg.packageRoot?.startsWith(workspaceMount + "/")) {
++                        const suffix = pkg.packageRoot.slice(workspaceMount.length + 1);
++                        pkg.packageRoot = resolve(this.#cwd, ...suffix.split("/"));
++                    }
++                }
++            }
+             call.resolve(parsed.result);
+         }
+         else {
+@@ -117,6 +143,20 @@ export class EngineClient {
+         if (this.#closed) {
+             return Promise.reject(new TssaeError("SESSION_CLOSED", "Analysis engine session is closed."));
+         }
++        // The WASI subprocess preopens the analysis cwd at a POSIX guest path.
++        if (usesWasi && (method === "snapshot.open" || method === "snapshot.update")) {
++            const toGuestPath = path => guestRelativePath(this.#cwd, path);
++            const entries = params.entries.map(toGuestPath);
++            params = method === "snapshot.open"
++                ? { ...params, cwd: workspaceMount, entries }
++                : {
++                    ...params,
++                    entries,
++                    changed: params.changed.map(toGuestPath),
++                    created: params.created.map(toGuestPath),
++                    deleted: params.deleted.map(toGuestPath),
++                };
++        }
+         const id = this.#nextId++;
+         const trackMetrics = options?.onMetrics !== undefined;
+         const observePayload = options?.observe && options.observe.mode !== "off"
+diff --git a/dist/index.js b/dist/index.js
+index 3e2830f292c6fe86fbface63fb9c83e12c6fd8df..3372bbadb14b572dd5bf5306d28466795b3d8811 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1,6 +1,6 @@
+ import { execFile } from "node:child_process";
+ import { promisify } from "node:util";
+-import { engineExecutablePath } from "./binary.js";
++import { engineCommand } from "./binary.js";
+ export { createAdditionalInputRegistry, createScopedAdditionalInputRegistrar, } from "./additional-inputs.js";
+ export { dedupeEvidence, evidenceOf, extractBasisEvidence, normalizeEvidence, normalizeEvidenceItem, normalizeLocation, recordSyntaxLocation, registerProvenance, syntaxLocationOf, } from "./evidence.js";
+ export { locationMatchesTarget, locationsOverlap, normalizeObserveConfig, } from "./observation.js";
+@@ -12,6 +12,7 @@ export { TssaeError, } from "./types.js";
+ const runEngine = promisify(execFile);
+ /** Runs the packaged engine and rejects if the executable cannot run. */
+ export async function getEngineVersion() {
+-    const { stdout } = await runEngine(engineExecutablePath, ["--version"]);
++    const [command, ...args] = engineCommand;
++    const { stdout } = await runEngine(command, [...args, "--version"]);
+     return stdout.trimEnd();
+ }
+diff --git a/dist/session.js b/dist/session.js
+index 0e4f56cb4f043cefe6d89c084cb19551c43e6e13..a6a11b58aa583e3482a97fb37d26e4ce959a402b 100644
+--- a/dist/session.js
++++ b/dist/session.js
+@@ -193,7 +193,7 @@ export async function openProject(options) {
+     let normalizedConfig = normalizeOpenOptions(options);
+     const absCwd = resolve(options.cwd);
+     const initialEntries = resolveProjectEntries(normalizedConfig);
+-    const client = new EngineClient();
++    const client = new EngineClient(absCwd);
+     let openResult;
+     let currentSummaryPayload;
+     let currentSummaryFiles;
