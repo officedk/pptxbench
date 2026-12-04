@@ -138,10 +138,10 @@ async function run(output: string): Promise<void> {
       render:
         "Write the PNGs at 150 DPI. The skill converts the full PPTX to PDF before cutting the requested pages.",
       inspect:
-        "Extract and verify text and table contents throughout the presentation.",
+        "Verify text, table contents, native chart data, and picture descriptions from all slides for creation. Read the fresh target PNG and verify its page and dimensions for revision.",
     },
     artifactChecks:
-      "Verify the PPTX slide count and EMU dimensions from the presentation part and the selected PNG dimensions from IHDR after each timed run.",
+      "Verify the PPTX slide count and EMU dimensions after each timed run. Verify PNG dimensions from IHDR after creation and during revision inspection.",
   };
   await writeFile(
     join(output, "collection.json"),
