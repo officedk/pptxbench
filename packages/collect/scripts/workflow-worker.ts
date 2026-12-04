@@ -11,7 +11,15 @@ import {
   type WorkflowSample,
 } from "../src/index.ts";
 import { generateAnthropic } from "./anthropic.ts";
-import { openProject, tableRows } from "./project.ts";
+import {
+  readImageDescriptions,
+  skillSummary,
+  verifySummary,
+  type NativeSeries,
+  type SlideSummary,
+} from "./inspection.ts";
+import { verifyPreviews } from "./previews.ts";
+import { openProject, type ProjectPage } from "./project.ts";
 import { makeSdkDeck } from "./sdk-deck.ts";
 
 const exec = promisify(execFile);
@@ -29,21 +37,25 @@ type ValidatedSlide = {
   objects: readonly {
     text?: { text: string };
     table?: { cells: readonly (readonly string[])[] };
+    chart?: { series: readonly NativeSeries[] };
   }[];
 };
 type Validation = {
   errors: readonly unknown[];
   slides: readonly ValidatedSlide[];
 };
+type ValidatedDeck = { bytes: Uint8Array; result: Validation };
 
 export type Round = {
   project: string;
   output: string;
   run: WorkflowRun;
 };
-export type RoundResult =
-  | { phases: WorkflowSample["phases"] }
-  | { error: string };
+export type CompletedRound = {
+  phases: WorkflowSample["phases"];
+  inspectedPages?: WorkflowSample["artifacts"]["pages"];
+};
+export type RoundResult = CompletedRound | { error: string };
 
 async function command(
   file: string,
@@ -70,20 +82,38 @@ function python(file: string, args: string[]): Promise<string> {
   return command("python", [fileURLToPath(new URL(file, upstream)), ...args]);
 }
 
-async function validate(pptx: string): Promise<Validation> {
+async function validate(pptx: string): Promise<ValidatedDeck> {
   const entry = "@pptxdk/validation";
   const { validatePptx } = (await import(entry)) as {
     validatePptx: (bytes: Uint8Array) => Promise<Validation>;
   };
-  const result = await validatePptx(await readFile(pptx));
+  const bytes = await readFile(pptx);
+  const result = await validatePptx(bytes);
   if (result.errors.length > 0)
     throw new Error(
       `Independent PPTX validation failed: ${JSON.stringify(result.errors)}`,
     );
-  return result;
+  return { bytes, result };
 }
 
-async function workflow({ project, output, run }: Round): Promise<RoundResult> {
+async function summarize(
+  project: readonly ProjectPage[],
+  { bytes, result }: ValidatedDeck,
+  texts: string[],
+): Promise<SlideSummary[]> {
+  const descriptions = await readImageDescriptions(bytes, project);
+  return result.slides.map(({ objects }, index) => ({
+    text: texts[index]!,
+    series: objects.flatMap(({ chart }) => chart?.series ?? []),
+    imageDescriptions: descriptions.get(index + 1) ?? [],
+  }));
+}
+
+async function workflow({
+  project,
+  output,
+  run,
+}: Round): Promise<CompletedRound> {
   const pptx = join(output, "deck.pptx");
   const env = { ...process.env, PPTXBENCH_PROJECT: project };
   const phases = { generate: 0, validate: 0, render: 0, inspect: 0 };
@@ -100,7 +130,9 @@ async function workflow({ project, output, run }: Round): Promise<RoundResult> {
   const sdkNodeEntry = "@officedk/pptxdk/node";
   const pages =
     run.track === "revise-single-slide" ? [...run.pages] : undefined;
-  let text: string[];
+  let summarizeSlides: (
+    project: readonly ProjectPage[],
+  ) => Promise<SlideSummary[]>;
 
   if (run.group === "anthropic-pptx-skill") {
     await time("generate", () => generateAnthropic(pptx, openProject(project)));
@@ -132,11 +164,8 @@ async function workflow({ project, output, run }: Round): Promise<RoundResult> {
         join(output, "page"),
       ]);
     });
-    text = await time("inspect", async () => {
-      const markdown = await python("slide_text.py", [pptx]);
-      if (/\bnot readable \(/u.test(markdown)) throw new Error(markdown);
-      return markdown.split(/<!-- Slide number: \d+ -->/u).slice(1);
-    });
+    summarizeSlides = async () =>
+      skillSummary(await python("slide_text.py", [pptx]));
   } else if (run.group === "pptxdk-cli") {
     await time("generate", () =>
       command("pptxdk", ["build", deckSource, "--out", pptx], env),
@@ -157,9 +186,11 @@ async function workflow({ project, output, run }: Round): Promise<RoundResult> {
         env,
       ),
     );
-    text = await time("inspect", () =>
-      Promise.resolve(
-        validated.slides.map(({ objects }) =>
+    summarizeSlides = (slides) =>
+      summarize(
+        slides,
+        validated,
+        validated.result.slides.map(({ objects }) =>
           objects
             .flatMap(({ text, table }) => [
               text?.text,
@@ -167,8 +198,7 @@ async function workflow({ project, output, run }: Round): Promise<RoundResult> {
             ])
             .join("\n"),
         ),
-      ),
-    );
+      );
   } else {
     const resolution = await time("generate", async () => {
       const [{ emit }, { resolve }] = await Promise.all([
@@ -183,7 +213,7 @@ async function workflow({ project, output, run }: Round): Promise<RoundResult> {
       await writeFile(pptx, (await emit(resolved)).pptx);
       return resolved;
     });
-    await time("validate", () => validate(pptx));
+    const validated = await time("validate", () => validate(pptx));
     await time("render", async () => {
       const { paintPng } = (await import(sdkNodeEntry)) as {
         paintPng: (
@@ -207,8 +237,10 @@ async function workflow({ project, output, run }: Round): Promise<RoundResult> {
         await writeFile(join(output, `page-${page.page}.png`), page.png);
       }
     });
-    text = await time("inspect", () =>
-      Promise.resolve(
+    summarizeSlides = (slides) =>
+      summarize(
+        slides,
+        validated,
         resolution.report.slides.map(({ objects }) =>
           objects
             .flatMap(({ text, table }) => [
@@ -217,40 +249,20 @@ async function workflow({ project, output, run }: Round): Promise<RoundResult> {
             ])
             .join("\n"),
         ),
-      ),
-    );
+      );
   }
 
-  await timeTextCheck(project, text, phases);
+  if (pages) {
+    const inspectedPages = await time("inspect", () =>
+      verifyPreviews(output, pages),
+    );
+    return { phases, inspectedPages };
+  }
+  await time("inspect", async () => {
+    const slides = openProject(project);
+    verifySummary(slides, await summarizeSlides(slides));
+  });
   return { phases };
-}
-
-async function timeTextCheck(
-  project: string,
-  text: string[],
-  phases: WorkflowSample["phases"],
-): Promise<void> {
-  const start = process.hrtime.bigint();
-  const pages = openProject(project);
-  if (text.length !== pages.length)
-    throw new Error(
-      `Expected ${pages.length} text summaries, found ${text.length}`,
-    );
-  for (const [index, page] of pages.entries()) {
-    const summary = text[index]!.replace(/\s+/gu, " ");
-    for (const expected of [
-      page.title,
-      page.lead.trim(),
-      page.detail,
-      ...tableRows(page).flat(),
-    ]) {
-      if (!summary.includes(expected))
-        throw new Error(
-          `Slide ${page.number} text is missing ${JSON.stringify(expected)} from ${JSON.stringify(summary)}`,
-        );
-    }
-  }
-  phases.inspect += Number(process.hrtime.bigint() - start);
 }
 
 process.on("message", (input: Round) => {
