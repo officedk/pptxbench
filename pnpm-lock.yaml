@@ -240,7 +240,7 @@ importers:
         specifier: 'catalog:'
         version: typescript@7.0.2
 
-  packages/render-consistency:
+  packages/core:
     dependencies:
       '@napi-rs/canvas':
         specifier: ^1.2.1
@@ -279,6 +279,43 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.94.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0-beta.tsrs4
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.0.2
+
+  packages/render-consistency:
+    dependencies:
+      '@pptxbench/core':
+        specifier: workspace:*
+        version: link:../core
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@pptxbench/tooling-config':
+        specifier: workspace:*
+        version: link:../tooling-config
+      '@types/mdast':
+        specifier: ^4.0.4
+        version: 4.0.4
+      '@types/node':
+        specifier: catalog:node-24
+        version: 24.0.15
+      node:
+        specifier: runtime:24.0.0
+        version: runtime:24.0.0
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.79.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.94.0
+      sharp:
+        specifier: ^0.35.6
+        version: 0.35.6(@types/node@24.0.15)
       tsrs:
         specifier: 'catalog:'
         version: 7.1.0-beta.tsrs4

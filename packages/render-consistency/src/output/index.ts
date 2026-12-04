@@ -1,11 +1,11 @@
 import { mkdir, readFile, writeFile, lstat, realpath } from "node:fs/promises";
 import path from "node:path";
 
+import { inspectPng, tileGrid } from "@pptxbench/core";
+
 import type { PairComparison } from "../compute.ts";
 import { drawComparison } from "../figure.ts";
 import type { Input } from "../input.ts";
-import { inspectPng } from "../png.ts";
-import { tileGrid } from "../tiles.ts";
 import { markdown } from "./markdown.ts";
 import {
   figureAsset,

@@ -26,7 +26,7 @@ void test("an offline output package keeps partial coverage, literal labels, ori
       case: "Test",
       pages: [1, 2, 3, 4],
       size: { width: 2, height: 2 },
-      renderers: {
+      groups: {
         a: renderer,
         b: { ...renderer, name: "B" },
         c: { ...renderer, name: "C" },

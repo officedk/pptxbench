@@ -1,25 +1,7 @@
-import type { PhrasingContent, Root, Table, Text, Link } from "mdast";
-import { gfmStrikethroughToMarkdown } from "mdast-util-gfm-strikethrough";
-import { gfmTableToMarkdown } from "mdast-util-gfm-table";
-import { toMarkdown } from "mdast-util-to-markdown";
+import { link, renderMarkdown, table, text } from "@pptxbench/core";
+import type { PhrasingContent } from "mdast";
 
 import { groupLabel, type Report } from "./model.ts";
-
-function text(value: string): Text {
-  return { type: "text", value };
-}
-function link(label: string, url: string): Link {
-  return { type: "link", url, children: [text(label)] };
-}
-function table(rows: PhrasingContent[][]): Table {
-  return {
-    type: "table",
-    children: rows.map((row) => ({
-      type: "tableRow",
-      children: row.map((cell) => ({ type: "tableCell", children: [cell] })),
-    })),
-  };
-}
 
 function scores(local: number | null, whole: number | null) {
   return local === null || whole === null
@@ -90,19 +72,13 @@ export function markdown(report: Report): string {
       }),
     ]);
   }
-  const tree: Root = {
+  return renderMarkdown({
     type: "root",
     children: [
       { type: "heading", depth: 1, children: [text(report.sample)] },
       table(matrix),
       { type: "heading", depth: 2, children: [text("Slides")] },
       table(index),
-    ],
-  };
-  return toMarkdown(tree, {
-    extensions: [
-      gfmStrikethroughToMarkdown(),
-      gfmTableToMarkdown({ tablePipeAlign: false }),
     ],
   });
 }
