@@ -7,6 +7,14 @@ export const rootRels = "_rels/.rels";
 export const relationshipContentType =
   "application/vnd.openxmlformats-package.relationships+xml";
 
+// ECMA-376 OPC ST_ContentType allows MIME tokens and optional quoted parameters.
+const mediaToken = /[A-Za-z0-9!#$%&'*+.^_`|~-]+/u.source;
+const quotedParameter = /"(?:[\t\n\r !#-~\u00a0-\u00ff]|\\["\x7f])*"/u.source;
+const mediaType = new RegExp(
+  String.raw`^${mediaToken}/${mediaToken}(?:[\t\n\r ]*;[\t\n\r ]*${mediaToken}=(?:${mediaToken}|${quotedParameter}))*$`,
+  "u",
+);
+
 export function partKey(name: string): string {
   return name
     .split("/")
@@ -31,7 +39,7 @@ export function readContentTypes(bytes: Uint8Array) {
   const overrides = new Map<string, string>();
   for (const node of root.children) {
     const value = attribute(node, "ContentType");
-    if (!value || !/^[^\s/]+\/[^\s/]+$/u.test(value) || node.children.length)
+    if (!value || !mediaType.test(value) || node.children.length)
       throw new Error("Invalid content type declaration");
     if (is(node, ns.contentTypes, "Default")) {
       const extension = attribute(node, "Extension")?.toLowerCase();
