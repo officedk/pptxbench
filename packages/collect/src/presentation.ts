@@ -62,6 +62,11 @@ const names = {
 const windowsEngines = ["powerpoint", "wps"] as const;
 
 type Group = { name: string; version: string; note: string };
+type CaptureRequest = ExportSlidesRequest & { pages: readonly number[] };
+type WindowsVersion = Pick<
+  PresentationCase["windowsVersions"],
+  "powerpoint" | "wps"
+>;
 
 async function writeJson(file: string, value: unknown) {
   await writeFile(file, JSON.stringify(value, null, 2) + "\n");
@@ -70,7 +75,7 @@ async function writeJson(file: string, value: unknown) {
 async function writeCaptures(
   staging: string,
   id: string,
-  request: ExportSlidesRequest & { pages: readonly number[] },
+  request: CaptureRequest,
   { slides, exportDescription }: SlideExport,
 ) {
   const directory = join(staging, "renders", id);
@@ -91,6 +96,95 @@ async function writeCaptures(
   if (!exportDescription.trim())
     throw new Error(`${id} did not report its export method`);
   return exportDescription;
+}
+
+async function collectRenders(
+  staging: string,
+  request: CaptureRequest,
+  { windows, libreoffice, pptxdk }: PresentationHosts,
+  versions: WindowsVersion,
+) {
+  const groups: Record<string, Group> = {};
+  for (const engine of windowsEngines) {
+    const exported = await windows.exportSlides(engine, request);
+    groups[engine] = {
+      name: names[engine],
+      version: versions[engine],
+      note: await writeCaptures(staging, engine, request, exported),
+    };
+  }
+  const officeExport = await libreoffice.exportSlides(request);
+  groups.libreoffice = {
+    name: names.libreoffice,
+    version: libreoffice.version,
+    note: await writeCaptures(staging, "libreoffice", request, officeExport),
+  };
+  const sdkExport = await pptxdk.exportSlides(request);
+  groups.pptxdk = {
+    name: names.pptxdk,
+    version: pptxdk.version,
+    note: await writeCaptures(staging, "pptxdk", request, sdkExport),
+  };
+  return { groups, diagnostics: sdkExport.diagnostics };
+}
+
+async function resaveInWps(
+  windows: PresentationHosts["windows"],
+  pptx: Uint8Array,
+) {
+  const { sessionId } = await windows.open("wps", { pptx, visible: false });
+  try {
+    return await windows.saveAs("wps", sessionId);
+  } finally {
+    await windows.close("wps", sessionId);
+  }
+}
+
+async function collectRoundtrip(
+  staging: string,
+  request: CaptureRequest,
+  { windows, libreoffice, pptxdk }: PresentationHosts,
+  versions: WindowsVersion,
+) {
+  const original = await windows.exportSlides("powerpoint", request);
+  const referenceEngine: Group = {
+    name: names.powerpoint,
+    version: versions.powerpoint,
+    note: await writeCaptures(staging, "source", request, original),
+  };
+  const groups: Record<string, Group> = {
+    pptxdk: {
+      name: names.pptxdk,
+      version: pptxdk.version,
+      note: "Import PPTX, generate React TSX, and build PPTX with pptxdk",
+    },
+    libreoffice: {
+      name: names.libreoffice,
+      version: libreoffice.version,
+      note: "Open and resave as PPTX in headless LibreOffice Impress",
+    },
+    wps: {
+      name: names.wps,
+      version: versions.wps,
+      note: "Open and save a PPTX copy in WPS Presentation",
+    },
+  };
+
+  async function collectCandidate(id: keyof typeof groups, pptx: Uint8Array) {
+    if (!pptx.length) throw new Error(`${id} produced an empty presentation`);
+    const directory = join(staging, "candidates", id);
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, "rebuilt.pptx"), pptx);
+    const candidate = { ...request, pptx };
+    const exported = await windows.exportSlides("powerpoint", candidate);
+    await writeCaptures(staging, id, candidate, exported);
+  }
+
+  const built = await pptxdk.rebuild(request.pptx);
+  await collectCandidate("pptxdk", built.pptx);
+  await collectCandidate("libreoffice", await libreoffice.saveAs(request.pptx));
+  await collectCandidate("wps", await resaveInWps(windows, request.pptx));
+  return { groups, referenceEngine, diagnostics: built.diagnostics };
 }
 
 /** Collect one sample in the offline scorer's input format. Desktop font
@@ -172,35 +266,19 @@ export async function collectPresentation(
     for (const [name, bytes] of Object.entries(sample.licenses))
       await writeFile(join(licenses, name), bytes);
 
-    if (benchmark !== "render-consistency")
-      throw new Error("Round-trip collection is not available");
-
-    const groups: Record<string, Group> = {};
-    for (const engine of windowsEngines) {
-      const exportResult = await windows.exportSlides(engine, request);
-      groups[engine] = {
-        name: names[engine],
-        version: preflight[engine].version,
-        note: await writeCaptures(staging, engine, request, exportResult),
-      };
-    }
-    const officeExport = await libreoffice.exportSlides(request);
-    groups.libreoffice = {
-      name: names.libreoffice,
-      version: libreoffice.version,
-      note: await writeCaptures(staging, "libreoffice", request, officeExport),
+    const versions = {
+      powerpoint: preflight.powerpoint.version,
+      wps: preflight.wps.version,
     };
-    const sdkExport = await pptxdk.exportSlides(request);
-    groups.pptxdk = {
-      name: names.pptxdk,
-      version: pptxdk.version,
-      note: await writeCaptures(staging, "pptxdk", request, sdkExport),
-    };
+    const { diagnostics, ...result } =
+      benchmark === "render-consistency"
+        ? await collectRenders(staging, request, hosts, versions)
+        : await collectRoundtrip(staging, request, hosts, versions);
     await writeJson(join(staging, "collection.json"), {
       ...metadata,
-      pptxdkDiagnostics: sdkExport.diagnostics,
+      pptxdkDiagnostics: diagnostics,
     });
-    await writeJson(join(staging, "case.json"), { ...manifest, groups });
+    await writeJson(join(staging, "case.json"), { ...manifest, ...result });
     await rename(staging, destination);
   } finally {
     await rm(staging, { recursive: true, force: true });
