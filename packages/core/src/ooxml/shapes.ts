@@ -47,6 +47,12 @@ export function placeholderRole(type: string) {
       return "title";
     case "obj":
     case "subTitle":
+    case "pic":
+    case "chart":
+    case "tbl":
+    case "dgm":
+    case "clipArt":
+    case "media":
       return "body";
     default:
       return type;
