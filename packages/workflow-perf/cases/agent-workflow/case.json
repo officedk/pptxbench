@@ -10,7 +10,7 @@
       "anthropic-pptx-skill": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
       "pptxgenjs": "4.0.1",
       "pptxdk": "0.3.1",
-      "pptxdk-sha256": "8e99bb7fc24505f5e4450f89f0b42a4d992b5a6e9bea69b7457d8c15fc0ae58c",
+      "pptxdk-sha256": "b46e9c99949d23a1bb180b5bc1da5d51733d4065505648575a3e01b653404d52",
       "python-pptx": "1.0.2",
       "python": "Python 3.11.2",
       "node": "26.13.1",
@@ -80,13 +80,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 67846366,
-                    "validate": 139163709,
-                    "render": 1134897636,
-                    "inspect": 89220833
+                    "generate": 71033214,
+                    "validate": 194546334,
+                    "render": 1208533650,
+                    "inspect": 112180214
                   },
-                  "totalNs": 1487000497,
-                  "peakRssBytes": 340283392,
+                  "totalNs": 1642482132,
+                  "peakRssBytes": 355246080,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -100,13 +100,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 48735180,
-                    "validate": 132577074,
-                    "render": 993028758,
-                    "inspect": 95742118
+                    "generate": 59975967,
+                    "validate": 156313322,
+                    "render": 1164456121,
+                    "inspect": 107193713
                   },
-                  "totalNs": 1320028936,
-                  "peakRssBytes": 340779008,
+                  "totalNs": 1548950576,
+                  "peakRssBytes": 342315008,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -120,13 +120,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 50959432,
-                    "validate": 131380599,
-                    "render": 999021855,
-                    "inspect": 95051660
+                    "generate": 53740971,
+                    "validate": 135471813,
+                    "render": 1091140957,
+                    "inspect": 98420377
                   },
-                  "totalNs": 1331164473,
-                  "peakRssBytes": 342233088,
+                  "totalNs": 1436744872,
+                  "peakRssBytes": 340836352,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -144,13 +144,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 712109350,
+                    "generate": 555604499,
                     "validate": 0,
-                    "render": 626058985,
-                    "inspect": 294231746
+                    "render": 601388191,
+                    "inspect": 317812504
                   },
-                  "totalNs": 1684976137,
-                  "peakRssBytes": 328941568,
+                  "totalNs": 1530954396,
+                  "peakRssBytes": 329916416,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -164,13 +164,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 515342506,
+                    "generate": 562850071,
                     "validate": 0,
-                    "render": 615540336,
-                    "inspect": 308403800
+                    "render": 623776834,
+                    "inspect": 301558097
                   },
-                  "totalNs": 1496080341,
-                  "peakRssBytes": 328949760,
+                  "totalNs": 1548033770,
+                  "peakRssBytes": 330702848,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -184,13 +184,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 539960450,
+                    "generate": 562012674,
                     "validate": 0,
-                    "render": 599748767,
-                    "inspect": 457238692
+                    "render": 621906881,
+                    "inspect": 310060174
                   },
-                  "totalNs": 1655426522,
-                  "peakRssBytes": 329097216,
+                  "totalNs": 1554515764,
+                  "peakRssBytes": 333484032,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -208,13 +208,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 643739166,
+                    "generate": 433318035,
                     "validate": 0,
-                    "render": 117259064,
-                    "inspect": 71677641
+                    "render": 76722001,
+                    "inspect": 41027931
                   },
-                  "totalNs": 929357285,
-                  "peakRssBytes": 240308224,
+                  "totalNs": 609148811,
+                  "peakRssBytes": 246599680,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -228,13 +228,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 670780312,
+                    "generate": 419958837,
                     "validate": 0,
-                    "render": 102890030,
-                    "inspect": 68589084
+                    "render": 76153524,
+                    "inspect": 45257044
                   },
-                  "totalNs": 940280383,
-                  "peakRssBytes": 242896896,
+                  "totalNs": 598589301,
+                  "peakRssBytes": 242925568,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -248,13 +248,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 580357673,
+                    "generate": 410818283,
                     "validate": 0,
-                    "render": 111872455,
-                    "inspect": 63044195
+                    "render": 75335747,
+                    "inspect": 42714915
                   },
-                  "totalNs": 838298930,
-                  "peakRssBytes": 239816704,
+                  "totalNs": 587326556,
+                  "peakRssBytes": 241913856,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -270,13 +270,13 @@
               "warm": [
                 {
                   "phases": {
-                    "generate": 24968093,
+                    "generate": 16243557,
                     "validate": 0,
-                    "render": 75311097,
-                    "inspect": 23694778
+                    "render": 53247033,
+                    "inspect": 11915823
                   },
-                  "totalNs": 124812764,
-                  "peakRssBytes": 263225344,
+                  "totalNs": 81886351,
+                  "peakRssBytes": 262410240,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -290,13 +290,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 14543763,
+                    "generate": 17282773,
                     "validate": 0,
-                    "render": 64443940,
-                    "inspect": 23159370
+                    "render": 55597564,
+                    "inspect": 10661438
                   },
-                  "totalNs": 103131929,
-                  "peakRssBytes": 266018816,
+                  "totalNs": 84167253,
+                  "peakRssBytes": 266715136,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -310,13 +310,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 17535351,
+                    "generate": 11721855,
                     "validate": 0,
-                    "render": 64443900,
-                    "inspect": 13943276
+                    "render": 52637225,
+                    "inspect": 9901851
                   },
-                  "totalNs": 96979883,
-                  "peakRssBytes": 267128832,
+                  "totalNs": 74876129,
+                  "peakRssBytes": 268611584,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -357,13 +357,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 141330240,
-                    "validate": 317100957,
-                    "render": 2570353903,
-                    "inspect": 154065721
+                    "generate": 98205478,
+                    "validate": 231056131,
+                    "render": 2327711437,
+                    "inspect": 112074255
                   },
-                  "totalNs": 3261629635,
-                  "peakRssBytes": 378179584,
+                  "totalNs": 2823611738,
+                  "peakRssBytes": 376442880,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -422,13 +422,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 118321559,
-                    "validate": 258881234,
-                    "render": 2640683959,
-                    "inspect": 121670137
+                    "generate": 106100708,
+                    "validate": 227662304,
+                    "render": 2357450782,
+                    "inspect": 120501761
                   },
-                  "totalNs": 3213426652,
-                  "peakRssBytes": 370421760,
+                  "totalNs": 2870935835,
+                  "peakRssBytes": 378417152,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -487,13 +487,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 107463952,
-                    "validate": 223446281,
-                    "render": 2401372200,
-                    "inspect": 126187419
+                    "generate": 112731902,
+                    "validate": 230066275,
+                    "render": 2376429178,
+                    "inspect": 124938114
                   },
-                  "totalNs": 2922691613,
-                  "peakRssBytes": 378097664,
+                  "totalNs": 2902716131,
+                  "peakRssBytes": 378249216,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -556,13 +556,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 643078859,
+                    "generate": 625451918,
                     "validate": 0,
-                    "render": 1150680325,
-                    "inspect": 399624265
+                    "render": 1147904565,
+                    "inspect": 396765767
                   },
-                  "totalNs": 2250725706,
-                  "peakRssBytes": 517885952,
+                  "totalNs": 2227298687,
+                  "peakRssBytes": 517353472,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -621,13 +621,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 619989139,
+                    "generate": 631140895,
                     "validate": 0,
-                    "render": 1126838227,
-                    "inspect": 386968755
+                    "render": 1144158300,
+                    "inspect": 389339466
                   },
-                  "totalNs": 2189581184,
-                  "peakRssBytes": 519671808,
+                  "totalNs": 2223847361,
+                  "peakRssBytes": 519667712,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -686,13 +686,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 614092342,
+                    "generate": 607136109,
                     "validate": 0,
-                    "render": 1115709591,
-                    "inspect": 398117161
+                    "render": 1158129515,
+                    "inspect": 406046371
                   },
-                  "totalNs": 2185971568,
-                  "peakRssBytes": 517943296,
+                  "totalNs": 2227831315,
+                  "peakRssBytes": 517206016,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -755,13 +755,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 487113955,
+                    "generate": 489501666,
                     "validate": 0,
-                    "render": 504548068,
-                    "inspect": 107801341
+                    "render": 515389685,
+                    "inspect": 112366833
                   },
-                  "totalNs": 1153799262,
-                  "peakRssBytes": 446935040,
+                  "totalNs": 1179914191,
+                  "peakRssBytes": 447553536,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -820,13 +820,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 460637338,
+                    "generate": 511949619,
                     "validate": 0,
-                    "render": 520433506,
-                    "inspect": 114213576
+                    "render": 507929215,
+                    "inspect": 111714785
                   },
-                  "totalNs": 1159869439,
-                  "peakRssBytes": 452964352,
+                  "totalNs": 1191405806,
+                  "peakRssBytes": 447717376,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -885,13 +885,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 490216263,
+                    "generate": 491741327,
                     "validate": 0,
-                    "render": 528067297,
-                    "inspect": 110315051
+                    "render": 522402168,
+                    "inspect": 116582797
                   },
-                  "totalNs": 1190332910,
-                  "peakRssBytes": 454291456,
+                  "totalNs": 1186856973,
+                  "peakRssBytes": 450723840,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -952,13 +952,13 @@
               "warm": [
                 {
                   "phases": {
-                    "generate": 56914679,
+                    "generate": 49190259,
                     "validate": 0,
-                    "render": 453687545,
-                    "inspect": 59830358
+                    "render": 453263057,
+                    "inspect": 69862558
                   },
-                  "totalNs": 571062329,
-                  "peakRssBytes": 465866752,
+                  "totalNs": 572833252,
+                  "peakRssBytes": 467578880,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -1017,13 +1017,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 45403954,
+                    "generate": 51505290,
                     "validate": 0,
-                    "render": 445653257,
-                    "inspect": 57660265
+                    "render": 462388801,
+                    "inspect": 64761709
                   },
-                  "totalNs": 549207514,
-                  "peakRssBytes": 488132608,
+                  "totalNs": 579195237,
+                  "peakRssBytes": 490123264,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -1082,13 +1082,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 44342947,
+                    "generate": 44159408,
                     "validate": 0,
-                    "render": 426674701,
-                    "inspect": 51477020
+                    "render": 451992392,
+                    "inspect": 58211194
                   },
-                  "totalNs": 523169875,
-                  "peakRssBytes": 505303040,
+                  "totalNs": 555027741,
+                  "peakRssBytes": 513150976,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -1214,13 +1214,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 247731366,
-                    "validate": 581622158,
-                    "render": 7484067383,
-                    "inspect": 200329191
+                    "generate": 275837447,
+                    "validate": 634244723,
+                    "render": 7866735934,
+                    "inspect": 214365997
                   },
-                  "totalNs": 8568306176,
-                  "peakRssBytes": 524570624,
+                  "totalNs": 9048835237,
+                  "peakRssBytes": 696922112,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -1479,13 +1479,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 248835812,
-                    "validate": 598137594,
-                    "render": 7533105051,
-                    "inspect": 190324500
+                    "generate": 269728921,
+                    "validate": 650415910,
+                    "render": 7842064491,
+                    "inspect": 215598042
                   },
-                  "totalNs": 8632412786,
-                  "peakRssBytes": 696606720,
+                  "totalNs": 9033495587,
+                  "peakRssBytes": 523350016,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -1744,13 +1744,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 263204047,
-                    "validate": 595768272,
-                    "render": 7439767955,
-                    "inspect": 193390938
+                    "generate": 259504760,
+                    "validate": 647727571,
+                    "render": 7889761665,
+                    "inspect": 202736221
                   },
-                  "totalNs": 8547134958,
-                  "peakRssBytes": 523722752,
+                  "totalNs": 9055569030,
+                  "peakRssBytes": 697815040,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -2013,13 +2013,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 829277624,
+                    "generate": 827998690,
                     "validate": 0,
-                    "render": 2785441297,
-                    "inspect": 582129706
+                    "render": 3036096301,
+                    "inspect": 626773022
                   },
-                  "totalNs": 4252151272,
-                  "peakRssBytes": 941973504,
+                  "totalNs": 4552598474,
+                  "peakRssBytes": 943312896,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -2278,13 +2278,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 765704242,
+                    "generate": 858492661,
                     "validate": 0,
-                    "render": 2862331318,
-                    "inspect": 592925184
+                    "render": 3107570392,
+                    "inspect": 630202520
                   },
-                  "totalNs": 4280174044,
-                  "peakRssBytes": 941391872,
+                  "totalNs": 4656215659,
+                  "peakRssBytes": 936091648,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -2543,13 +2543,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 793583093,
+                    "generate": 871642180,
                     "validate": 0,
-                    "render": 2950175496,
-                    "inspect": 542090812
+                    "render": 3136651841,
+                    "inspect": 647265022
                   },
-                  "totalNs": 4344562133,
-                  "peakRssBytes": 944074752,
+                  "totalNs": 4712100714,
+                  "peakRssBytes": 914878464,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -2812,13 +2812,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 607680396,
+                    "generate": 701547691,
                     "validate": 0,
-                    "render": 1983879634,
-                    "inspect": 325004666
+                    "render": 2239772419,
+                    "inspect": 371103817
                   },
-                  "totalNs": 2969056913,
-                  "peakRssBytes": 880291840,
+                  "totalNs": 3369718074,
+                  "peakRssBytes": 886665216,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -3077,13 +3077,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 651848304,
+                    "generate": 757350224,
                     "validate": 0,
-                    "render": 1950573444,
-                    "inspect": 302174475
+                    "render": 2216365400,
+                    "inspect": 332845896
                   },
-                  "totalNs": 2957539817,
-                  "peakRssBytes": 919486464,
+                  "totalNs": 3363582388,
+                  "peakRssBytes": 937521152,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -3342,13 +3342,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 650802049,
+                    "generate": 683387392,
                     "validate": 0,
-                    "render": 1979862940,
-                    "inspect": 306666587
+                    "render": 2224680678,
+                    "inspect": 366059046
                   },
-                  "totalNs": 2994054625,
-                  "peakRssBytes": 887648256,
+                  "totalNs": 3332129311,
+                  "peakRssBytes": 932712448,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -3609,13 +3609,13 @@
               "warm": [
                 {
                   "phases": {
-                    "generate": 196664735,
+                    "generate": 215740691,
                     "validate": 0,
-                    "render": 1823314698,
-                    "inspect": 241845740
+                    "render": 2112025156,
+                    "inspect": 295989499
                   },
-                  "totalNs": 2262286361,
-                  "peakRssBytes": 976908288,
+                  "totalNs": 2624269664,
+                  "peakRssBytes": 980340736,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -3874,13 +3874,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 181755293,
+                    "generate": 218501960,
                     "validate": 0,
-                    "render": 1838151091,
-                    "inspect": 224876876
+                    "render": 2097201253,
+                    "inspect": 274206354
                   },
-                  "totalNs": 2245436597,
-                  "peakRssBytes": 978079744,
+                  "totalNs": 2590456505,
+                  "peakRssBytes": 1022451712,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -4139,13 +4139,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 165729945,
+                    "generate": 225076535,
                     "validate": 0,
-                    "render": 1885377247,
-                    "inspect": 211826366
+                    "render": 2060810415,
+                    "inspect": 239867468
                   },
-                  "totalNs": 2263420627,
-                  "peakRssBytes": 1004716032,
+                  "totalNs": 2526256775,
+                  "peakRssBytes": 1043632128,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -4427,13 +4427,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 46760648,
-                    "validate": 120970859,
-                    "render": 978334156,
-                    "inspect": 748178
+                    "generate": 50663263,
+                    "validate": 129554446,
+                    "render": 1072905617,
+                    "inspect": 836747
                   },
-                  "totalNs": 1198349220,
-                  "peakRssBytes": 341458944,
+                  "totalNs": 1312568085,
+                  "peakRssBytes": 349114368,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4447,13 +4447,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 45710242,
-                    "validate": 119100827,
-                    "render": 970035567,
-                    "inspect": 828857
+                    "generate": 55817183,
+                    "validate": 135750012,
+                    "render": 1055903073,
+                    "inspect": 742287
                   },
-                  "totalNs": 1187811020,
-                  "peakRssBytes": 349949952,
+                  "totalNs": 1307690084,
+                  "peakRssBytes": 349732864,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4467,13 +4467,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 47224426,
-                    "validate": 124324217,
-                    "render": 983426495,
-                    "inspect": 827007
+                    "generate": 53718241,
+                    "validate": 134823935,
+                    "render": 1053530653,
+                    "inspect": 967896
                   },
-                  "totalNs": 1209107808,
-                  "peakRssBytes": 342409216,
+                  "totalNs": 1303427601,
+                  "peakRssBytes": 341753856,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4491,13 +4491,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 497077397,
+                    "generate": 534207242,
                     "validate": 0,
-                    "render": 554530553,
-                    "inspect": 841427
+                    "render": 601347562,
+                    "inspect": 1028566
                   },
-                  "totalNs": 1105988548,
-                  "peakRssBytes": 330784768,
+                  "totalNs": 1192183633,
+                  "peakRssBytes": 331821056,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4511,13 +4511,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 503486202,
+                    "generate": 539524212,
                     "validate": 0,
-                    "render": 552563661,
-                    "inspect": 929936
+                    "render": 595433314,
+                    "inspect": 927636
                   },
-                  "totalNs": 1111428087,
-                  "peakRssBytes": 331931648,
+                  "totalNs": 1198139880,
+                  "peakRssBytes": 330252288,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4531,13 +4531,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 511380021,
+                    "generate": 543051938,
                     "validate": 0,
-                    "render": 557487572,
-                    "inspect": 874866
+                    "render": 636855083,
+                    "inspect": 998926
                   },
-                  "totalNs": 1121841657,
-                  "peakRssBytes": 330313728,
+                  "totalNs": 1234508668,
+                  "peakRssBytes": 330977280,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4555,13 +4555,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 386666206,
+                    "generate": 406868147,
                     "validate": 0,
-                    "render": 72765767,
-                    "inspect": 876896
+                    "render": 83302166,
+                    "inspect": 656458
                   },
-                  "totalNs": 511660920,
-                  "peakRssBytes": 234151936,
+                  "totalNs": 548175538,
+                  "peakRssBytes": 239529984,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4575,13 +4575,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 383383759,
+                    "generate": 422107938,
                     "validate": 0,
-                    "render": 66623241,
-                    "inspect": 615047
+                    "render": 82880858,
+                    "inspect": 808457
                   },
-                  "totalNs": 505508224,
-                  "peakRssBytes": 234295296,
+                  "totalNs": 564552455,
+                  "peakRssBytes": 233394176,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4595,13 +4595,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 386310408,
+                    "generate": 409329068,
                     "validate": 0,
-                    "render": 69820288,
-                    "inspect": 615538
+                    "render": 73962383,
+                    "inspect": 713557
                   },
-                  "totalNs": 509821517,
-                  "peakRssBytes": 235352064,
+                  "totalNs": 543358257,
+                  "peakRssBytes": 235724800,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4617,13 +4617,13 @@
               "warm": [
                 {
                   "phases": {
-                    "generate": 17942820,
+                    "generate": 13677057,
                     "validate": 0,
-                    "render": 47581065,
-                    "inspect": 254039
+                    "render": 54942336,
+                    "inspect": 241569
                   },
-                  "totalNs": 66269442,
-                  "peakRssBytes": 259653632,
+                  "totalNs": 69401380,
+                  "peakRssBytes": 262389760,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4637,13 +4637,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 12966749,
+                    "generate": 11511295,
                     "validate": 0,
-                    "render": 51977198,
-                    "inspect": 198559
+                    "render": 50948222,
+                    "inspect": 311338
                   },
-                  "totalNs": 65581615,
-                  "peakRssBytes": 298250240,
+                  "totalNs": 63311924,
+                  "peakRssBytes": 287010816,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4657,13 +4657,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 9407143,
+                    "generate": 11250196,
                     "validate": 0,
-                    "render": 45601043,
-                    "inspect": 254779
+                    "render": 55832563,
+                    "inspect": 241879
                   },
-                  "totalNs": 55758403,
-                  "peakRssBytes": 319442944,
+                  "totalNs": 67905415,
+                  "peakRssBytes": 316858368,
                   "artifacts": {
                     "slideCount": 1,
                     "pages": [
@@ -4695,13 +4695,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 93385256,
-                    "validate": 207851592,
-                    "render": 1150561505,
-                    "inspect": 800177
+                    "generate": 102657471,
+                    "validate": 235094056,
+                    "render": 1335514516,
+                    "inspect": 746477
                   },
-                  "totalNs": 1505188196,
-                  "peakRssBytes": 371167232,
+                  "totalNs": 1731299967,
+                  "peakRssBytes": 383500288,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4715,13 +4715,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 95004250,
-                    "validate": 205681580,
-                    "render": 1196235288,
-                    "inspect": 1036826
+                    "generate": 108306329,
+                    "validate": 233835851,
+                    "render": 1327534367,
+                    "inspect": 854146
                   },
-                  "totalNs": 1549325994,
-                  "peakRssBytes": 378249216,
+                  "totalNs": 1731829334,
+                  "peakRssBytes": 386748416,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4735,13 +4735,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 92157801,
-                    "validate": 205125853,
-                    "render": 1192924221,
-                    "inspect": 756887
+                    "generate": 107181153,
+                    "validate": 235710104,
+                    "render": 1289091516,
+                    "inspect": 731997
                   },
-                  "totalNs": 1541972613,
-                  "peakRssBytes": 371421184,
+                  "totalNs": 1690776804,
+                  "peakRssBytes": 377843712,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4759,13 +4759,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 573686039,
+                    "generate": 630128429,
                     "validate": 0,
-                    "render": 597409966,
-                    "inspect": 847617
+                    "render": 659314916,
+                    "inspect": 876276
                   },
-                  "totalNs": 1223601401,
-                  "peakRssBytes": 345014272,
+                  "totalNs": 1347317920,
+                  "peakRssBytes": 347725824,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4779,13 +4779,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 563351049,
+                    "generate": 617434919,
                     "validate": 0,
-                    "render": 589104509,
-                    "inspect": 820787
+                    "render": 674591426,
+                    "inspect": 970767
                   },
-                  "totalNs": 1206137799,
-                  "peakRssBytes": 348794880,
+                  "totalNs": 1351261074,
+                  "peakRssBytes": 343957504,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4799,13 +4799,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 554134595,
+                    "generate": 614327771,
                     "validate": 0,
-                    "render": 595932622,
-                    "inspect": 883636
+                    "render": 642709620,
+                    "inspect": 1263015
                   },
-                  "totalNs": 1201035719,
-                  "peakRssBytes": 349114368,
+                  "totalNs": 1316740449,
+                  "peakRssBytes": 346578944,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4823,13 +4823,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 456141206,
+                    "generate": 503643461,
                     "validate": 0,
-                    "render": 70714935,
-                    "inspect": 692837
+                    "render": 74705839,
+                    "inspect": 809627
                   },
-                  "totalNs": 580067874,
-                  "peakRssBytes": 273563648,
+                  "totalNs": 637596940,
+                  "peakRssBytes": 271040512,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4843,13 +4843,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 449921550,
+                    "generate": 485629511,
                     "validate": 0,
-                    "render": 75760505,
-                    "inspect": 669937
+                    "render": 69180781,
+                    "inspect": 703927
                   },
-                  "totalNs": 578090421,
-                  "peakRssBytes": 270229504,
+                  "totalNs": 615785805,
+                  "peakRssBytes": 269824000,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4863,13 +4863,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 437631297,
+                    "generate": 499225038,
                     "validate": 0,
-                    "render": 71515122,
-                    "inspect": 643048
+                    "render": 85633477,
+                    "inspect": 690417
                   },
-                  "totalNs": 562367293,
-                  "peakRssBytes": 270479360,
+                  "totalNs": 640686928,
+                  "peakRssBytes": 270057472,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4885,13 +4885,13 @@
               "warm": [
                 {
                   "phases": {
-                    "generate": 48653231,
+                    "generate": 56392401,
                     "validate": 0,
-                    "render": 47983114,
-                    "inspect": 258909
+                    "render": 56846529,
+                    "inspect": 322698
                   },
-                  "totalNs": 97276232,
-                  "peakRssBytes": 297783296,
+                  "totalNs": 114061436,
+                  "peakRssBytes": 304218112,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4905,13 +4905,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 50141415,
+                    "generate": 45520403,
                     "validate": 0,
-                    "render": 49191659,
-                    "inspect": 207999
+                    "render": 49397448,
+                    "inspect": 252169
                   },
-                  "totalNs": 99973051,
-                  "peakRssBytes": 328265728,
+                  "totalNs": 95679178,
+                  "peakRssBytes": 330350592,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4925,13 +4925,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 49175179,
+                    "generate": 45506363,
                     "validate": 0,
-                    "render": 46916698,
-                    "inspect": 266479
+                    "render": 52033738,
+                    "inspect": 579607
                   },
-                  "totalNs": 96875603,
-                  "peakRssBytes": 350380032,
+                  "totalNs": 98620586,
+                  "peakRssBytes": 353935360,
                   "artifacts": {
                     "slideCount": 10,
                     "pages": [
@@ -4963,13 +4963,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 255197437,
-                    "validate": 583492591,
-                    "render": 2092410221,
-                    "inspect": 1007026
+                    "generate": 269250232,
+                    "validate": 626586223,
+                    "render": 2418472734,
+                    "inspect": 1052836
                   },
-                  "totalNs": 2991383945,
-                  "peakRssBytes": 699125760,
+                  "totalNs": 3371009930,
+                  "peakRssBytes": 696926208,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -4983,13 +4983,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 254074331,
-                    "validate": 577588174,
-                    "render": 2149920238,
-                    "inspect": 877637
+                    "generate": 297690472,
+                    "validate": 742239184,
+                    "render": 2579308088,
+                    "inspect": 819627
                   },
-                  "totalNs": 3036537620,
-                  "peakRssBytes": 694362112,
+                  "totalNs": 3680973434,
+                  "peakRssBytes": 699338752,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5003,13 +5003,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 254584120,
-                    "validate": 582294375,
-                    "render": 2076801443,
-                    "inspect": 858547
+                    "generate": 293515448,
+                    "validate": 664996234,
+                    "render": 2596522191,
+                    "inspect": 1023196
                   },
-                  "totalNs": 2968917563,
-                  "peakRssBytes": 697671680,
+                  "totalNs": 3619347304,
+                  "peakRssBytes": 698810368,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5027,13 +5027,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 760834170,
+                    "generate": 838931017,
                     "validate": 0,
-                    "render": 725462959,
-                    "inspect": 796407
+                    "render": 831017778,
+                    "inspect": 1146585
                   },
-                  "totalNs": 1537698450,
-                  "peakRssBytes": 380289024,
+                  "totalNs": 1731141287,
+                  "peakRssBytes": 384892928,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5047,13 +5047,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 760757811,
+                    "generate": 846281019,
                     "validate": 0,
-                    "render": 738503318,
-                    "inspect": 837686
+                    "render": 802984397,
+                    "inspect": 1102556
                   },
-                  "totalNs": 1551334986,
-                  "peakRssBytes": 379777024,
+                  "totalNs": 1711549323,
+                  "peakRssBytes": 381288448,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5067,13 +5067,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 748234410,
+                    "generate": 789982398,
                     "validate": 0,
-                    "render": 738490527,
-                    "inspect": 865617
+                    "render": 775988502,
+                    "inspect": 943066
                   },
-                  "totalNs": 1538635006,
-                  "peakRssBytes": 378044416,
+                  "totalNs": 1624991870,
+                  "peakRssBytes": 379252736,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5091,13 +5091,13 @@
               "cold": [
                 {
                   "phases": {
-                    "generate": 663795638,
+                    "generate": 699747378,
                     "validate": 0,
-                    "render": 67849046,
-                    "inspect": 700067
+                    "render": 71692201,
+                    "inspect": 717748
                   },
-                  "totalNs": 783695652,
-                  "peakRssBytes": 339894272,
+                  "totalNs": 827045303,
+                  "peakRssBytes": 331460608,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5111,13 +5111,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 634025404,
+                    "generate": 677336505,
                     "validate": 0,
-                    "render": 74050782,
-                    "inspect": 729327
+                    "render": 70952295,
+                    "inspect": 663907
                   },
-                  "totalNs": 759398287,
-                  "peakRssBytes": 339107840,
+                  "totalNs": 803273506,
+                  "peakRssBytes": 330518528,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5131,13 +5131,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 655048862,
+                    "generate": 692273697,
                     "validate": 0,
-                    "render": 71467182,
-                    "inspect": 635597
+                    "render": 73307235,
+                    "inspect": 733007
                   },
-                  "totalNs": 781943238,
-                  "peakRssBytes": 338661376,
+                  "totalNs": 821862653,
+                  "peakRssBytes": 336965632,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5153,13 +5153,13 @@
               "warm": [
                 {
                   "phases": {
-                    "generate": 194709853,
+                    "generate": 208516269,
                     "validate": 0,
-                    "render": 54686547,
-                    "inspect": 301289
+                    "render": 51477299,
+                    "inspect": 259539
                   },
-                  "totalNs": 250123058,
-                  "peakRssBytes": 380076032,
+                  "totalNs": 260768516,
+                  "peakRssBytes": 365867008,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5173,13 +5173,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 171977501,
+                    "generate": 199918343,
                     "validate": 0,
-                    "render": 50233104,
-                    "inspect": 244269
+                    "render": 51659250,
+                    "inspect": 340938
                   },
-                  "totalNs": 222884733,
-                  "peakRssBytes": 401543168,
+                  "totalNs": 252404679,
+                  "peakRssBytes": 405655552,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
@@ -5193,13 +5193,13 @@
                 },
                 {
                   "phases": {
-                    "generate": 168670244,
+                    "generate": 208855357,
                     "validate": 0,
-                    "render": 46698298,
-                    "inspect": 267419
+                    "render": 51104962,
+                    "inspect": 383838
                   },
-                  "totalNs": 216147840,
-                  "peakRssBytes": 423473152,
+                  "totalNs": 260900275,
+                  "peakRssBytes": 427974656,
                   "artifacts": {
                     "slideCount": 50,
                     "pages": [
