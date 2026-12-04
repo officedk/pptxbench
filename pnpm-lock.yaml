@@ -323,6 +323,40 @@ importers:
         specifier: 'catalog:'
         version: typescript@7.0.2
 
+  packages/engine-host:
+    dependencies:
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
+      mupdf:
+        specifier: 1.28.6
+        version: 1.28.6
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
+    devDependencies:
+      '@pptxbench/tooling-config':
+        specifier: workspace:*
+        version: link:../tooling-config
+      '@types/node':
+        specifier: catalog:node-24
+        version: 24.0.15
+      node:
+        specifier: runtime:24.0.0
+        version: runtime:24.0.0
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.79.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.94.0
+      tsrs:
+        specifier: 'catalog:'
+        version: 7.1.0-beta.tsrs4
+      typescript-7:
+        specifier: 'catalog:'
+        version: typescript@7.0.2
+
   packages/render-consistency:
     dependencies:
       '@pptxbench/core':
@@ -1420,6 +1454,9 @@ packages:
 
   ms@2.1.3:
     resolution: {integrity: sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA==}
+
+  mupdf@1.28.6:
+    resolution: {integrity: sha512-LsNqk3a9TNJGjJKWVOUK1YMlWJNxFh8bIf+SSxGI+A+WXDlkwc4R2PW/n1qINb4YpqZfOazjPdRqw95WpmCrfw==}
 
   node@runtime:24.0.0:
     resolution:
@@ -2600,6 +2637,8 @@ snapshots:
       - supports-color
 
   ms@2.1.3: {}
+
+  mupdf@1.28.6: {}
 
   node@runtime:24.0.0: {}
 
