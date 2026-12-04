@@ -77,19 +77,20 @@ export function parseXml(bytes: Uint8Array): Xml {
 
 /** Markup compatibility alternatives represent the same object. Prefer the
  * first choice, or the fallback when the part has only a fallback. */
+export function contentChildren(node: Xml): Xml[] {
+  if (!is(node, ns.mc, "AlternateContent")) return node.children;
+  const choice =
+    node.children.find((child) => is(child, ns.mc, "Choice")) ??
+    node.children.find((child) => is(child, ns.mc, "Fallback"));
+  return choice?.children ?? [];
+}
+
 export function* descendants(root: Xml): Generator<Xml> {
   const pending = [root];
   while (pending.length) {
     const node = pending.pop()!;
-    if (is(node, ns.mc, "AlternateContent")) {
-      const choice =
-        node.children.find((child) => is(child, ns.mc, "Choice")) ??
-        node.children.find((child) => is(child, ns.mc, "Fallback"));
-      if (choice) pending.push(choice);
-      continue;
-    }
     yield node;
-    for (let i = node.children.length - 1; i >= 0; i--)
-      pending.push(node.children[i]!);
+    const children = contentChildren(node);
+    for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]!);
   }
 }

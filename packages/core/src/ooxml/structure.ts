@@ -1,4 +1,11 @@
-import { attribute, descendants, is, ns, type Xml } from "./xml.ts";
+import {
+  attribute,
+  contentChildren,
+  descendants,
+  is,
+  ns,
+  type Xml,
+} from "./xml.ts";
 
 export type OoxmlStructure = {
   slides: number;
@@ -45,7 +52,8 @@ function paragraph(node: Xml) {
 
 function isClickNode(node: Xml) {
   if (!is(node, ns.p, "cTn")) return false;
-  if (attribute(node, "nodeType") === "clickEffect") return true;
+  const nodeType = attribute(node, "nodeType");
+  if (nodeType === "clickPar" || nodeType === "clickEffect") return true;
   return node.children.some(
     (list) =>
       is(list, ns.p, "stCondLst") &&
@@ -55,6 +63,21 @@ function isClickNode(node: Xml) {
           attribute(condition, "evt") === "onClick",
       ),
   );
+}
+
+function countClickSteps(timing: Xml): number {
+  let steps = 0;
+  const pending = [timing];
+  while (pending.length) {
+    const node = pending.pop()!;
+    if (isClickNode(node)) {
+      // A click container may wrap multiple effects that run on that same click.
+      steps++;
+    } else {
+      for (const child of contentChildren(node)) pending.push(child);
+    }
+  }
+  return steps;
 }
 
 export function measureSlide(
@@ -85,9 +108,7 @@ export function measureSlide(
         is(child, ns.morph, "morph"),
       );
     } else if (is(node, ns.p, "timing")) {
-      for (const child of descendants(node)) {
-        if (isClickNode(child)) counts.timingClickNodes++;
-      }
+      counts.timingClickNodes += countClickSteps(node);
     }
   }
   if (hasTransition) counts.transitionSlides++;
