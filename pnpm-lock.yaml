@@ -208,7 +208,7 @@ catalogs:
 packageExtensionsChecksum: sha256-9pIR0vDTj5oscCjVKhThatTFvMDcLxB1E8GcrpsqT8E=
 
 patchedDependencies:
-  tssae@0.2.1: 3f36cf80a2f338c09cf630354c9cbc8fca049e455bc058ffc00da15a179af653
+  tssae@0.2.1: e8e1a00833ff3d6fc7c91760a9fba9314a94ef202a1559bf9dc6ba43d881d6e2
 
 importers:
 
@@ -1876,7 +1876,7 @@ snapshots:
   '@boringparts/verule@0.2.1':
     dependencies:
       '@boringparts/cli-contract': 0.7.0
-      tssae: 0.2.1(patch_hash=3f36cf80a2f338c09cf630354c9cbc8fca049e455bc058ffc00da15a179af653)
+      tssae: 0.2.1(patch_hash=e8e1a00833ff3d6fc7c91760a9fba9314a94ef202a1559bf9dc6ba43d881d6e2)
       zod: 4.6.7
 
   '@changesets/apply-release-plan@8.2.0':
@@ -2796,7 +2796,7 @@ snapshots:
       '@tsrs/win32-arm64': 7.1.0-beta.tsrs4
       '@tsrs/win32-x64': 7.1.0-beta.tsrs4
 
-  tssae@0.2.1(patch_hash=3f36cf80a2f338c09cf630354c9cbc8fca049e455bc058ffc00da15a179af653):
+  tssae@0.2.1(patch_hash=e8e1a00833ff3d6fc7c91760a9fba9314a94ef202a1559bf9dc6ba43d881d6e2):
     dependencies:
       '@pptxbench/tssae-wasi': file:packages/tooling-config/vendor/tssae-wasi/tssae-wasi.tgz
 
