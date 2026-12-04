@@ -29,6 +29,7 @@
     "@pptxbench/core": "workspace:*",
     "@pptxbench/engine-host": "workspace:*",
     "@pptxbench/workflow-perf": "workspace:*",
+    "sharp": "^0.35.6",
     "zod": "catalog:"
   },
   "devDependencies": {
