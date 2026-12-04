@@ -138,8 +138,26 @@ function Save-EditorFrame($Session, [string]$Path) {
     }
 }
 
+function Find-SlideshowWindow([int[]]$ProcessIds, [string]$Source, [IntPtr]$Editor) {
+    $expectedClass = if ($Engine -eq 'powerpoint') { 'screenClass' } else { 'Qt5QWindowIcon' }
+    $stem = [IO.Path]::GetFileNameWithoutExtension($Source)
+    $deadline = [Diagnostics.Stopwatch]::StartNew()
+    do {
+        foreach ($window in [Desktop]::Windows()) {
+            if ($window -eq $Editor -or [Desktop]::ProcessId($window) -notin $ProcessIds -or
+                [Desktop]::ClassName($window) -cne $expectedClass -or
+                [Desktop]::Title($window).IndexOf($stem, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+            $bounds = [Desktop]::Bounds($window)
+            $monitor = [Windows.Forms.Screen]::FromHandle($window).Bounds
+            if ($bounds.Contains($monitor)) { return $window }
+        }
+        Start-Sleep -Milliseconds 80
+    } while ($deadline.Elapsed.TotalSeconds -lt 8)
+    Fail 'window-unavailable' 'The engine did not open a full-screen show for this presentation.'
+}
+
 function Save-SlideshowFrames($Session, $Steps, [string]$Folder) {
-    $null = Get-DocumentWindow $Session
+    $editor = Get-DocumentWindow $Session
     $settings = $Session.Presentation.SlideShowSettings
     $oldShowType = $settings.ShowType
     $oldAdvance = $settings.AdvanceMode
@@ -149,7 +167,8 @@ function Save-SlideshowFrames($Session, $Steps, [string]$Folder) {
         $settings.AdvanceMode = 1
         $show = $settings.Run()
         $view = $show.View
-        $window = [Desktop]::RootWindow([IntPtr][long]$show.HWND)
+        # SlideShowWindow does not expose an HWND on every COM implementation.
+        $window = Find-SlideshowWindow @([Desktop]::ProcessId($editor)) $Session.Source $editor
         $frame = 0
         foreach ($step in $Steps) {
             switch -CaseSensitive ($step.action) {
