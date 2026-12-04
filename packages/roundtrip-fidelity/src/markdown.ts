@@ -15,6 +15,8 @@ export const structureLabels = {
   slideLayouts: "Slide layouts",
   textCharacters: "Normalized text characters",
   textParagraphs: "Nonempty text paragraphs",
+  fontSelections: "Script font selections",
+  locatedShapes: "Shapes with located boxes",
   tables: "Native tables",
   tableCells: "Native table cells",
   charts: "Native charts",
@@ -44,6 +46,20 @@ export function groupName({ name, version }: Participant) {
 
 export function distance(value: number | null) {
   return value === null ? unavailable : value.toFixed(4);
+}
+
+export function percent(
+  numerator: number,
+  denominator: number,
+  rate: number | null,
+) {
+  return rate === null
+    ? unavailable
+    : `${numerator}/${denominator} (${(rate * 100).toFixed(1)}%)`;
+}
+
+export function deviationPt(value: number | null) {
+  return value === null ? unavailable : `${value.toFixed(4)} pt`;
 }
 
 function integrity(value: boolean | undefined) {
@@ -149,10 +165,39 @@ export function sampleMarkdown(report: SampleReport) {
         text(unavailable),
         ...groups.map(({ paragraphMatch: match }) =>
           text(
-            match?.rate === null || match === null
-              ? unavailable
-              : `${match.matched}/${match.original} (${(match.rate * 100).toFixed(1)}%)`,
+            match
+              ? percent(match.matched, match.original, match.rate)
+              : unavailable,
           ),
+        ),
+      ],
+      [
+        text("Exact script font family matches"),
+        text(unavailable),
+        ...groups.map(({ fontMatch: match }) =>
+          text(
+            match
+              ? percent(match.matched, match.original, match.rate)
+              : unavailable,
+          ),
+        ),
+      ],
+      [
+        text("Shape boxes within 1 pt"),
+        text(unavailable),
+        ...groups.map(({ shapeGeometry: match }) =>
+          text(
+            match
+              ? percent(match.withinTolerance, match.original, match.rate)
+              : unavailable,
+          ),
+        ),
+      ],
+      [
+        text("Maximum shape box deviation"),
+        text(unavailable),
+        ...groups.map(({ shapeGeometry: match }) =>
+          text(deviationPt(match?.maxDeviationPt ?? null)),
         ),
       ],
     ]),
