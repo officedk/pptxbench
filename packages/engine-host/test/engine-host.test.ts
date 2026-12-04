@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -332,4 +332,82 @@ void test("the CLI reports successful and blocked preflight as structured JSON",
     assert.equal(JSON.parse(String(error.stderr)).code, "version-mismatch");
     return true;
   });
+});
+
+void test("shares one SSH connection across concurrent requests for both Windows engines", async (context) => {
+  const expected = { osVersion: "10.0.26200", version: "16.0.1.2", fonts: [] };
+  const server = createServer((request, response) => {
+    request.resume();
+    response.setHeader("Content-Type", "application/json");
+    response.end(
+      JSON.stringify({
+        engine: request.headers["x-pptx-engine"],
+        ...expected,
+        sessionId: 1,
+        signature: "Valid",
+        signer: "Publisher",
+      }),
+    );
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const folder = await mkdtemp(join(tmpdir(), "engine-host-ssh-"));
+  context.after(async () => {
+    server.closeAllConnections();
+    server.close();
+    await rm(folder, { recursive: true, force: true });
+  });
+  const executable = join(folder, "ssh");
+  const invocations = join(folder, "invocations");
+  await writeFile(
+    executable,
+    `#!/usr/bin/env node
+const { appendFileSync } = require("node:fs");
+const { connect, createServer } = require("node:net");
+const args = process.argv.slice(2);
+appendFileSync(${JSON.stringify(invocations)}, JSON.stringify(args) + "\\n");
+for (let index = 0; index < args.length; index++) {
+  if (args[index] !== "-L") continue;
+  const [localHost, localPort, remoteHost, remotePort] = args[index + 1].split(":");
+  createServer((client) => {
+    const remote = connect(Number(remotePort), remoteHost);
+    client.on("error", () => remote.destroy()).on("close", () => remote.destroy());
+    remote.on("error", () => client.destroy()).on("close", () => client.destroy());
+    client.pipe(remote).pipe(client);
+  }).listen(Number(localPort), localHost);
+}
+`,
+    { mode: 0o700 },
+  );
+  const originalPath = process.env.PATH;
+  process.env.PATH = `${folder}:${originalPath ?? ""}`;
+  context.after(() => {
+    if (originalPath === undefined) delete process.env.PATH;
+    else process.env.PATH = originalPath;
+  });
+  const host = new EngineHost({
+    endpoint: "ssh://account@example.test:2222",
+    sshKey: "/example/test-key",
+    ports: { powerpoint: address.port, wps: address.port },
+  });
+  context.after(() => host.dispose());
+  const reports = await Promise.all([
+    host.preflight("powerpoint", expected),
+    host.preflight("wps", expected),
+  ]);
+  assert.deepEqual(
+    reports.map(({ engine }) => engine),
+    ["powerpoint", "wps"],
+  );
+  const lines = (await readFile(invocations, "utf8")).trim().split("\n");
+  assert.equal(lines.length, 1);
+  const args: string[] = JSON.parse(lines[0] ?? "");
+  assert.equal(args.filter((arg) => arg === "-L").length, 2);
+  assert.ok(args.includes("BatchMode=yes"));
+  assert.ok(args.includes("2222"));
+  assert.ok(args.includes("account"));
+  assert.ok(args.includes("/example/test-key"));
+  assert.ok(args.includes("example.test"));
 });
