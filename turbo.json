@@ -57,6 +57,14 @@
       "outputs": [],
       "tags": ["quality:light"]
     },
+    "//#replay": {
+      "cache": false,
+      "tags": ["work:on-demand"]
+    },
+    "//#replay:check": {
+      "cache": false,
+      "tags": ["quality:heavy"]
+    },
     "//#publication:pack": {
       "tags": ["work:release"],
       "cache": false

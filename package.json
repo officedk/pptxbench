@@ -14,6 +14,8 @@
     "fix": "node --conditions=source scripts/task-gates.ts fix",
     "boundaries": "turbo boundaries",
     "verule": "verule check",
+    "replay": "node scripts/replay.ts",
+    "replay:check": "node scripts/replay.ts --check",
     "publication:pack": "turbo run build && changeset pack --out-dir .changeset/packed",
     "publication:publish": "changeset publish --from-pack-dir .changeset/packed"
   },
