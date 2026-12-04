@@ -229,14 +229,22 @@ void test("keeps Han text in its declared language when it includes shared punct
 
 void test("uses the shape theme font before presentation defaults", async () => {
   const parts = singleSlideParts();
+  parts["pkg/deck.xml"] = parts["pkg/deck.xml"]!.replace(
+    '<d:defRPr><d:latin typeface="Fixture Latin"/>',
+    '<d:defRPr lang="zh-TW"><d:latin typeface="Fixture Latin"/><d:ea typeface="Fixture East Asian"/>',
+  );
   addPresentationTheme(
     parts,
-    `<a:majorFont><a:latin typeface="Major Latin"/></a:majorFont>
+    `<a:majorFont><a:latin typeface="Major Latin"/><a:ea typeface=""/>
+      <a:font script="Hant" typeface="Traditional Chinese"/>
+      <a:font script="Hans" typeface="Simplified Chinese"/>
+    </a:majorFont>
     <a:minorFont><a:latin typeface="Minor Latin"/></a:minorFont>`,
   );
   const probeShape = async (
     reference?: "major" | "minor",
     runFamily?: string,
+    text = "Title",
   ) => {
     const style = reference
       ? `<p:style><a:fontRef idx="${reference}"/></p:style>`
@@ -246,7 +254,7 @@ void test("uses the shape theme font before presentation defaults", async () => 
       : "";
     parts["pkg/slides/a.xml"] =
       `<p:sld xmlns:p="${p}" xmlns:a="${a}"><p:cSld><p:spTree><p:sp>
-      ${style}<p:txBody><a:p><a:r>${runStyle}<a:t>Title</a:t></a:r></a:p></p:txBody>
+      ${style}<p:txBody><a:p><a:r>${runStyle}<a:t>${text}</a:t></a:r></a:p></p:txBody>
       </p:sp></p:spTree></p:cSld></p:sld>`;
     const { integrity, slideDetails } = await probeOoxml(zipParts(parts));
     assert.equal(integrity.complete, true);
@@ -273,6 +281,10 @@ void test("uses the shape theme font before presentation defaults", async () => 
   const runFont = await probeShape("major", "Run Latin");
   assert.deepEqual(runFont[0]?.fonts, [
     { script: "latin", family: "Run Latin" },
+  ]);
+  const han = await probeShape("major", undefined, "漢字");
+  assert.deepEqual(han[0]?.fonts, [
+    { script: "ea", family: "Traditional Chinese" },
   ]);
 });
 
