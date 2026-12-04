@@ -1,7 +1,7 @@
 import { open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 
-import { workflowSize, type WorkflowSample } from "../src/index.ts";
+import { workflowSize, type WorkflowSample } from "../src/workflow.ts";
 
 /** Verify the PNG page selection and dimensions from the written preview files. */
 export async function verifyPreviews(
