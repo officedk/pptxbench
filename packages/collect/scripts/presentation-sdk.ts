@@ -8,6 +8,7 @@ import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 
 import { pageNumberSchema } from "@pptxbench/core";
+import sharp from "sharp";
 import { z } from "zod";
 
 import type { PresentationHosts } from "../src/index.ts";
@@ -28,14 +29,22 @@ const codegenerated = z.object({
   }),
 });
 
+type SdkResolution = {
+  report: { dimensions: { width: number; height: number } };
+};
+
 type SdkNode = {
   importPptxFile(path: string): Promise<{
     document: unknown;
     report: { diagnostics: readonly unknown[] };
   }>;
-  previewPng(
+  resolve(
     document: unknown,
-    options: { useSystemFonts: false; pages?: readonly number[] },
+    options: { useSystemFonts: false },
+  ): Promise<SdkResolution>;
+  paintPng(
+    resolution: SdkResolution,
+    options: { dpi: number; pages?: readonly number[] },
   ): Promise<{
     pages: readonly {
       page: number;
@@ -102,28 +111,51 @@ export async function prepareSdk(
       kernel: release(),
       architecture: arch(),
     },
-    async exportSlides({ pptx, pages }) {
+    async exportSlides({ pptx, width, height, pages }) {
       await writeFile(source, pptx);
       const imported = await sdk.importPptxFile(source);
-      const preview = await sdk.previewPng(imported.document, {
+      const resolution = await sdk.resolve(imported.document, {
         useSystemFonts: false,
+      });
+      const dimensions = resolution.report.dimensions;
+      // SDK DPI is uniform. Render at enough resolution for both axes before
+      // fitting any pixels that remain off the requested canvas.
+      const dpi = Math.max(
+        (96 * width) / dimensions.width,
+        (96 * height) / dimensions.height,
+      );
+      const preview = await sdk.paintPng(resolution, {
+        dpi,
         ...(pages === undefined ? {} : { pages }),
       });
       const placeholders = preview.pages.flatMap(({ page, placeholders }) =>
         placeholders.map((placeholder) => ({ page, placeholder })),
       );
-      const slides = preview.pages.map(({ page, png, errors }) => {
+      const slides = [];
+      let resized = false;
+      for (const { page, png, errors } of preview.pages) {
         if (!png || errors.length) {
           throw new Error(
             `pptxdk preview failed for slide ${page}: ${JSON.stringify(errors)}`,
           );
         }
-        return { page: pageNumberSchema.parse(page), png };
-      });
+        const frame = sharp(png);
+        const pixels = await frame.metadata();
+        const needsResize = pixels.width !== width || pixels.height !== height;
+        slides.push({
+          page: pageNumberSchema.parse(page),
+          png: needsResize
+            ? await frame
+                .resize(width, height, { fit: "fill" })
+                .png()
+                .toBuffer()
+            : png,
+        });
+        resized ||= needsResize;
+      }
       return {
         slides,
-        exportDescription:
-          "pptxdk PPTX import and native PNG preview at 96 DPI",
+        exportDescription: `pptxdk PPTX import and native PNG preview at ${dpi} DPI${resized ? `, resized to ${width} × ${height} pixels with Sharp` : ""}`,
         diagnostics: { import: imported.report.diagnostics, placeholders },
       };
     },

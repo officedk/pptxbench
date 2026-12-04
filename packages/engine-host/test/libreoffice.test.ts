@@ -2,12 +2,17 @@ import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { PDFDocument } from "mupdf";
+
+import {
+  commandFixturesPreload,
+  commandFixturesVariable,
+} from "./command-fixtures.ts";
 
 void test("exports selected LibreOffice slides from vector PDF at the requested size", async (context) => {
   const { folder, run } = await mockSoffice(
@@ -15,7 +20,7 @@ void test("exports selected LibreOffice slides from vector PDF at the requested 
     `assert.equal(readFileSync(input, "utf8"), "deck to export");
 assert.equal(format.split(":", 2).join(":"), "pdf:impress_pdf_Export");
 assert.equal(JSON.parse(format.slice("pdf:impress_pdf_Export:".length)).ExportHiddenSlides.value, "true");
-copyFileSync(join(process.env.TMPDIR, "fixture.pdf"), destination(".pdf"));`,
+copyFileSync(join(__dirname, "fixture.pdf"), destination(".pdf"));`,
   );
   const input = join(folder, "original.pptx");
   const output = join(folder, "slides");
@@ -98,7 +103,7 @@ writeFileSync(destination(".pptx"), "resaved " + readFileSync(input, "utf8"));`,
     "alpha.pptx",
     "beta-rebuilt.pptx",
     "beta.pptx",
-    "soffice",
+    "soffice.cjs",
   ]);
 });
 
@@ -127,7 +132,7 @@ process.stderr.write("Error: source file could not be loaded");`,
   );
   assert.deepEqual((await readdir(folder)).sort(), [
     "original.pptx",
-    "soffice",
+    "soffice.cjs",
   ]);
 });
 
@@ -135,9 +140,8 @@ async function mockSoffice(context: TestContext, body: string) {
   const folder = await mkdtemp(join(tmpdir(), "engine-host soffice #"));
   context.after(() => rm(folder, { recursive: true, force: true }));
   await writeFile(
-    join(folder, "soffice"),
-    `#!/usr/bin/env node
-const assert = require("node:assert/strict");
+    join(folder, "soffice.cjs"),
+    `const assert = require("node:assert/strict");
 const { copyFileSync, mkdirSync, readFileSync, writeFileSync } = require("node:fs");
 const { basename, join } = require("node:path");
 const { fileURLToPath } = require("node:url");
@@ -150,7 +154,6 @@ const input = args.at(-1);
 const destination = (extension) => join(output, basename(input, ".pptx") + extension);
 ${body}
 `,
-    { mode: 0o700 },
   );
   const index = import.meta.resolve("@pptxbench/engine-host");
   const cli = fileURLToPath(
@@ -164,6 +167,7 @@ ${body}
         process.execPath,
         [
           ...process.execArgv,
+          ...commandFixturesPreload,
           "--disable-warning=ExperimentalWarning",
           cli,
           ...args,
@@ -171,8 +175,7 @@ ${body}
         {
           env: {
             ...process.env,
-            PATH: `${folder}${delimiter}${process.env.PATH ?? ""}`,
-            TMPDIR: folder,
+            [commandFixturesVariable]: folder,
           },
         },
       ),

@@ -58,11 +58,10 @@ export async function writeSample(
     page: number,
     reason?: string,
   ): Promise<Capture> {
+    // A declared failure takes precedence over a capture left by an earlier run.
+    if (reason !== undefined) return { status: "missing", reason };
     const png = files.get(`renders/${id}/${page}.png`);
-    if (png) return decodePng(png, size);
-    return reason === undefined
-      ? { status: "missing" }
-      : { status: "missing", reason };
+    return png ? decodePng(png, size) : { status: "missing" };
   }
 
   async function saveRender(

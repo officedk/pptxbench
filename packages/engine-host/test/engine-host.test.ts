@@ -12,6 +12,11 @@ import { promisify } from "node:util";
 import { EngineHost, EngineHostError } from "@pptxbench/engine-host";
 import { zipSync } from "fflate";
 
+import {
+  commandFixturesPreload,
+  commandFixturesVariable,
+} from "./command-fixtures.ts";
+
 void test("preflight reports the engine version and blocks changed fonts", async (context) => {
   const expected = {
     osVersion: "10.0.26200",
@@ -337,6 +342,81 @@ void test("the CLI reports successful and blocked preflight as structured JSON",
   });
 });
 
+void test("the CLI uses explicit SSH settings and retains defaults when the flags are omitted", async (context) => {
+  const folder = await mkdtemp(join(tmpdir(), "engine-host-cli-ssh-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const argumentsLog = join(folder, "arguments.json");
+  await writeFile(
+    join(folder, "ssh.cjs"),
+    `require("node:fs").writeFileSync(${JSON.stringify(argumentsLog)}, JSON.stringify(process.argv.slice(2)));
+process.exitCode = 23;
+`,
+  );
+  const requirements = join(folder, "requirements.json");
+  await writeFile(requirements, JSON.stringify({ fonts: [] }));
+  const index = import.meta.resolve("@pptxbench/engine-host");
+  const cli = fileURLToPath(
+    new URL(index.endsWith(".ts") ? "cli.ts" : "cli.js", index),
+  );
+  const command = [
+    ...process.execArgv,
+    ...commandFixturesPreload,
+    "--disable-warning=ExperimentalWarning",
+    cli,
+    "preflight",
+    "powerpoint",
+    "--endpoint",
+    "ssh://account@example.test:2222",
+    "--requirements",
+    requirements,
+  ];
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    [commandFixturesVariable]: folder,
+  };
+  delete env.PPTX_ENGINE_SSH_KEY;
+  delete env.PPTX_ENGINE_POWERPOINT_PORT;
+  delete env.PPTX_ENGINE_WPS_PORT;
+  const run = promisify(execFile);
+  for (const [flags, key, ports] of [
+    [[], undefined, [49321, 49322]],
+    [
+      [
+        "--ssh-key",
+        "/example/test-key",
+        "--powerpoint-port",
+        "51001",
+        "--wps-port",
+        "51002",
+      ],
+      "/example/test-key",
+      [51001, 51002],
+    ],
+  ] as const) {
+    await assert.rejects(
+      run(process.execPath, [...command, ...flags], { env }),
+      (error) => {
+        assert.ok(error && typeof error === "object" && "stderr" in error);
+        const { code, details } = JSON.parse(String(error.stderr));
+        assert.equal(code, "ssh");
+        assert.equal(details.code, 23);
+        return true;
+      },
+    );
+    const args: string[] = JSON.parse(await readFile(argumentsLog, "utf8"));
+    assert.deepEqual(
+      args.flatMap((arg, i) => (arg === "-i" ? [args[i + 1]] : [])),
+      key === undefined ? [] : [key],
+    );
+    assert.deepEqual(
+      args.flatMap((arg, i) =>
+        arg === "-L" ? [Number(args[i + 1]?.split(":").at(-1))] : [],
+      ),
+      ports,
+    );
+  }
+});
+
 void test("shares one SSH connection across concurrent requests for both Windows engines", async (context) => {
   const expected = { osVersion: "10.0.26200", version: "16.0.1.2", fonts: [] };
   const server = createServer((request, response) => {
@@ -362,12 +442,11 @@ void test("shares one SSH connection across concurrent requests for both Windows
     server.close();
     await rm(folder, { recursive: true, force: true });
   });
-  const executable = join(folder, "ssh");
+  const executable = join(folder, "ssh.cjs");
   const invocations = join(folder, "invocations");
   await writeFile(
     executable,
-    `#!/usr/bin/env node
-const { appendFileSync } = require("node:fs");
+    `const { appendFileSync } = require("node:fs");
 const { connect, createServer } = require("node:net");
 const args = process.argv.slice(2);
 appendFileSync(${JSON.stringify(invocations)}, JSON.stringify(args) + "\\n");
@@ -382,13 +461,13 @@ for (let index = 0; index < args.length; index++) {
   }).listen(Number(localPort), localHost);
 }
 `,
-    { mode: 0o700 },
   );
-  const originalPath = process.env.PATH;
-  process.env.PATH = `${folder}:${originalPath ?? ""}`;
+  const originalStubs = process.env[commandFixturesVariable];
+  process.env[commandFixturesVariable] = folder;
   context.after(() => {
-    if (originalPath === undefined) delete process.env.PATH;
-    else process.env.PATH = originalPath;
+    if (originalStubs === undefined)
+      delete process.env[commandFixturesVariable];
+    else process.env[commandFixturesVariable] = originalStubs;
   });
   const host = new EngineHost({
     endpoint: "ssh://account@example.test:2222",
@@ -419,27 +498,23 @@ void test("deploy explicitly sends both Windows task configurations and daemon a
   const folder = await mkdtemp(join(tmpdir(), "engine-host-deploy-"));
   context.after(() => rm(folder, { recursive: true, force: true }));
   const upload = join(folder, "upload.json");
-  const executable = join(folder, "ssh");
+  const executable = join(folder, "ssh.cjs");
   await writeFile(
     executable,
-    `#!/usr/bin/env node
-const args = process.argv.slice(2);
+    `const args = process.argv.slice(2);
 const command = Buffer.from(args.at(-1), "base64").toString("utf16le");
 if (command.includes("GetTempPath")) process.stdout.write(${JSON.stringify("C:\\Example\\Temp\\\n")});
 else if (command.includes("Remove-Item")) process.stdout.write(JSON.stringify({ engines: ["powerpoint", "wps"] }));
 else process.exitCode = 1;
 `,
-    { mode: 0o700 },
   );
   await writeFile(
-    join(folder, "scp"),
-    `#!/usr/bin/env node
-const { readFileSync, writeFileSync } = require("node:fs");
+    join(folder, "scp.cjs"),
+    `const { readFileSync, writeFileSync } = require("node:fs");
 const args = process.argv.slice(2);
 const payload = JSON.parse(readFileSync(args.at(-2), "utf8"));
 writeFileSync(${JSON.stringify(upload)}, JSON.stringify({ args, payload }));
 `,
-    { mode: 0o700 },
   );
   const index = import.meta.resolve("@pptxbench/engine-host");
   const cli = fileURLToPath(
@@ -449,6 +524,7 @@ writeFileSync(${JSON.stringify(upload)}, JSON.stringify({ args, payload }));
     process.execPath,
     [
       ...process.execArgv,
+      ...commandFixturesPreload,
       "--disable-warning=ExperimentalWarning",
       cli,
       "deploy",
@@ -459,7 +535,7 @@ writeFileSync(${JSON.stringify(upload)}, JSON.stringify({ args, payload }));
       "--wps-port",
       "52024",
     ],
-    { env: { ...process.env, PATH: `${folder}:${process.env.PATH ?? ""}` } },
+    { env: { ...process.env, [commandFixturesVariable]: folder } },
   );
   assert.deepEqual(JSON.parse(stdout), { engines: ["powerpoint", "wps"] });
   const { args, payload } = JSON.parse(await readFile(upload, "utf8"));

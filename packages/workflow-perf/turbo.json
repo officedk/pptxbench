@@ -34,7 +34,7 @@
       "tags": ["work:repair"]
     },
     "test": {
-      "dependsOn": [],
+      "dependsOn": ["^typecheck"],
       "inputs": ["$TURBO_DEFAULT$", "cases/**"],
       "outputs": [],
       "tags": ["quality:light"]

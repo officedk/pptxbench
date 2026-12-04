@@ -34,7 +34,7 @@
       "tags": ["work:repair"]
     },
     "test": {
-      "dependsOn": [],
+      "dependsOn": ["^typecheck"],
       "inputs": [],
       "outputs": [],
       "tags": ["quality:light"]
