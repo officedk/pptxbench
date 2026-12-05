@@ -5,7 +5,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test from "node:test";
+import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -16,6 +16,26 @@ import {
   commandFixturesPreload,
   commandFixturesVariable,
 } from "./command-fixtures.ts";
+
+async function startPreflightHost(
+  context: TestContext,
+  responseBody: () => unknown,
+): Promise<EngineHost> {
+  const server = createServer((request, response) => {
+    assert.equal(request.url, "/preflight");
+    request.resume();
+    response.setHeader("Content-Type", "application/json");
+    response.end(JSON.stringify(responseBody()));
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const host = new EngineHost({ endpoint: `http://127.0.0.1:${address.port}` });
+  context.after(() => host.dispose());
+  return host;
+}
 
 void test("preflight reports the engine version and blocks changed fonts", async (context) => {
   const expected = {
@@ -117,6 +137,101 @@ void test("preflight rejects required fonts installed for the current user only"
       fileName: "Example.ttf",
       scope: "user",
     });
+    return true;
+  });
+});
+
+void test("preflight rejects a required font the host did not report", async (context) => {
+  const font = { fileName: "Example.ttf", sha256: "a".repeat(64) };
+  const requirements = {
+    osVersion: "10.0.26200",
+    version: "16.0.1.2",
+    fonts: [font],
+  };
+  let missing = false;
+  const host = await startPreflightHost(context, () => ({
+    engine: "powerpoint",
+    ...requirements,
+    sessionId: 1,
+    signature: "Valid",
+    signer: "Microsoft Corporation",
+    fonts: missing
+      ? []
+      : requirements.fonts.map((candidate) => ({
+          ...candidate,
+          scope: "machine",
+        })),
+  }));
+
+  const report = await host.preflight("powerpoint", requirements);
+  assert.deepEqual(report.fonts, [{ ...font, scope: "machine" }]);
+
+  missing = true;
+  await assert.rejects(host.preflight("powerpoint", requirements), (error) => {
+    assert.ok(error instanceof EngineHostError);
+    assert.equal(error.code, "font-mismatch");
+    assert.deepEqual(error.details, { fileName: "Example.ttf" });
+    return true;
+  });
+});
+
+void test("preflight rejects a report that omits the font installation scope", async (context) => {
+  const font = { fileName: "Example.ttf", sha256: "a".repeat(64) };
+  const requirements = {
+    osVersion: "10.0.26200",
+    version: "16.0.1.2",
+    fonts: [font],
+  };
+  let scope: "machine" | undefined = "machine";
+  const host = await startPreflightHost(context, () => ({
+    engine: "powerpoint",
+    ...requirements,
+    sessionId: 1,
+    signature: "Valid",
+    signer: "Microsoft Corporation",
+    fonts: requirements.fonts.map((candidate) => ({
+      ...candidate,
+      ...(scope === undefined ? {} : { scope }),
+    })),
+  }));
+
+  const report = await host.preflight("powerpoint", requirements);
+  assert.deepEqual(report.fonts, [{ ...font, scope: "machine" }]);
+
+  scope = undefined;
+  await assert.rejects(host.preflight("powerpoint", requirements), (error) => {
+    assert.ok(error instanceof EngineHostError);
+    assert.equal(error.code, "protocol");
+    assert.deepEqual(error.details, { fileName: "Example.ttf" });
+    return true;
+  });
+});
+
+void test("preflight rejects a font whose reported hash differs from the requirement", async (context) => {
+  const font = { fileName: "Example.ttf", sha256: "a".repeat(64) };
+  const requirements = {
+    osVersion: "10.0.26200",
+    version: "16.0.1.2",
+    fonts: [font],
+  };
+  let sha256 = font.sha256;
+  const host = await startPreflightHost(context, () => ({
+    engine: "powerpoint",
+    ...requirements,
+    sessionId: 1,
+    signature: "Valid",
+    signer: "Microsoft Corporation",
+    fonts: [{ fileName: font.fileName, sha256, scope: "machine" }],
+  }));
+
+  const report = await host.preflight("powerpoint", requirements);
+  assert.deepEqual(report.fonts, [{ ...font, scope: "machine" }]);
+
+  sha256 = "b".repeat(64);
+  await assert.rejects(host.preflight("powerpoint", requirements), (error) => {
+    assert.ok(error instanceof EngineHostError);
+    assert.equal(error.code, "font-mismatch");
+    assert.deepEqual(error.details, { fileName: "Example.ttf" });
     return true;
   });
 });

@@ -3,16 +3,22 @@ import { execFile } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
+import { createRequire, syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { diffPptxArchives, diffXmlParts } from "@pptxbench/engine-host";
+import {
+  diffPptxArchives,
+  diffXmlParts,
+  resavePptxDirectory,
+} from "@pptxbench/engine-host";
 import { zipSync } from "fflate";
 
 const encoder = new TextEncoder();
+const nodeRequire = createRequire(import.meta.url);
 
 void test("normalized XML ignores attribute order, namespace prefixes, and formatting whitespace", () => {
   const before = encoder.encode(
@@ -82,6 +88,95 @@ void test("XML differences report removed, added, and rewritten elements and att
       after: "after",
     },
   ]);
+});
+
+void test("removed attributes use resaved paths while removed elements use source paths", () => {
+  const before = encoder.encode(
+    `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:sp id="1" gone="yes"/><p:sp id="2"/></p:cSld></p:sld>`,
+  );
+  const after = encoder.encode(
+    `<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:sp id="1"/></p:cSld></p:sld>`,
+  );
+  assert.deepEqual(diffXmlParts(before, after), [
+    {
+      type: "removed",
+      kind: "attribute",
+      // The remaining element is the only one in the resaved tree.
+      path: "/p:sld/p:cSld/p:sp",
+      attribute: "gone",
+      before: "yes",
+    },
+    {
+      type: "removed",
+      kind: "element",
+      // The removed element exists only in the source tree, where it is second.
+      path: "/p:sld/p:cSld/p:sp[2]",
+      name: "p:sp",
+    },
+  ]);
+});
+
+void test("an unreadable source file is reported without stopping the remaining presentations", async (context) => {
+  const valid = zipSync({ "ppt/presentation.xml": encoder.encode("<p/>") });
+  const folder = await mkdtemp(join(tmpdir(), "engine-host-resave-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const input = join(folder, "input");
+  await mkdir(input);
+  await writeFile(join(input, "blocked.pptx"), valid);
+  await writeFile(join(input, "valid.pptx"), valid);
+
+  const fileSystem = nodeRequire("node:fs/promises") as {
+    readFile: typeof import("node:fs/promises").readFile;
+  };
+  const originalReadFile = fileSystem.readFile;
+  fileSystem.readFile = ((...args: unknown[]) => {
+    if (String(args[0]).endsWith("blocked.pptx")) {
+      return Promise.reject(
+        Object.assign(new Error("EACCES: permission denied"), {
+          code: "EACCES",
+        }),
+      );
+    }
+    return Reflect.apply(originalReadFile, fileSystem, args);
+  }) as typeof originalReadFile;
+  syncBuiltinESMExports();
+  context.after(() => {
+    fileSystem.readFile = originalReadFile;
+    syncBuiltinESMExports();
+  });
+
+  const resaved: Uint8Array[] = [];
+  const report = await resavePptxDirectory(
+    {
+      async open(engine, { pptx }) {
+        assert.equal(engine, "powerpoint");
+        resaved.push(pptx);
+        return { sessionId: `session-${resaved.length}` };
+      },
+      async saveAs() {
+        return valid;
+      },
+      async close() {},
+    },
+    "powerpoint",
+    input,
+  );
+
+  assert.deepEqual(
+    report.files.map(({ file }) => file),
+    ["blocked.pptx", "valid.pptx"],
+  );
+  assert.equal(report.files[0]?.sourceBytes, 0);
+  assert.equal(report.files[0]?.resavedBytes, null);
+  assert.match(report.files[0]?.error?.message ?? "", /EACCES/);
+  assert.equal(report.files[1]?.error, undefined);
+  assert.equal(report.files[1]?.sourceBytes, valid.length);
+  assert.equal(report.files[1]?.resavedBytes, valid.length);
+  assert.equal(report.summary.failures, 1);
+  assert.deepEqual(
+    resaved.map((bytes) => Buffer.from(bytes)),
+    [Buffer.from(valid)],
+  );
 });
 
 void test("archive differences report added and removed parts without listing identical XML", () => {
