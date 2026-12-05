@@ -10,7 +10,6 @@
       "anthropic-pptx-skill": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
       "pptxgenjs": "4.0.1",
       "pptxdk": "0.3.1",
-      "pptxdk-sha256": "b46e9c99949d23a1bb180b5bc1da5d51733d4065505648575a3e01b653404d52",
       "python-pptx": "1.0.2",
       "python": "Python 3.11.2",
       "node": "26.13.1",

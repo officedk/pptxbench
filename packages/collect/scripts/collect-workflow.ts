@@ -1,12 +1,11 @@
 import { execFile, spawn } from "node:child_process";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import {
   copyFile,
   cp,
   lstat,
   mkdir,
   mkdtemp,
-  readFile,
   readdir,
   rm,
 } from "node:fs/promises";
@@ -79,9 +78,6 @@ async function run(): Promise<void> {
     await mkdir(join(sourceDirectory, "vendor"), { recursive: true });
     const stagedArtifact = join(artifactDirectory, "pptxdk.tgz");
     await copyFile(artifact, stagedArtifact);
-    const sdkSha = createHash("sha256")
-      .update(await readFile(stagedArtifact))
-      .digest("hex");
     for (const file of [
       "package.json",
       "src",
@@ -119,8 +115,6 @@ async function run(): Promise<void> {
       "--network=none",
       "--name",
       tag,
-      "--env",
-      `PPTXBENCH_PPTXDK_SHA256=${sdkSha}`,
       measured,
       "node",
       "collect/scripts/run-workflow.ts",

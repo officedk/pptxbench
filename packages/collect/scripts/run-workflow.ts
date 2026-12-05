@@ -14,12 +14,6 @@ async function stdout(command: string, args: string[]): Promise<string> {
   return (await exec(command, args)).stdout.trim();
 }
 
-function required(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`Missing ${name}`);
-  return value;
-}
-
 async function run(output: string): Promise<void> {
   const runtime = process.cwd();
   const skill = JSON.parse(
@@ -61,12 +55,10 @@ async function run(output: string): Promise<void> {
     throw new Error("Could not identify the Debian distribution");
 
   const sdkVersion = version("@officedk/pptxdk");
-  const artifactSha256 = required("PPTXBENCH_PPTXDK_SHA256");
   const toolVersions = {
     "anthropic-pptx-skill": skill.commit,
     pptxgenjs: version("pptxgenjs"),
     pptxdk: sdkVersion,
-    "pptxdk-sha256": artifactSha256,
     "python-pptx": await stdout("python", [
       "-c",
       "import pptx; print(pptx.__version__)",
