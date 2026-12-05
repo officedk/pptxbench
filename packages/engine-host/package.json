@@ -26,11 +26,13 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json --pretty false",
     "test": "node --conditions=source --test --test-reporter=spec 'test/**/*.test.ts'",
     "test:dist": "node --test --test-reporter=spec 'test/**/*.test.ts'",
-    "engine-host": "node --conditions=source src/cli.ts"
+    "engine-host": "node --conditions=source src/cli.ts",
+    "resave-diff": "node --conditions=source src/cli.ts resaveDiff powerpoint"
   },
   "dependencies": {
     "fflate": "0.8.3",
     "mupdf": "1.28.6",
+    "saxes": "^6.0.0",
     "zod": "catalog:"
   },
   "devDependencies": {

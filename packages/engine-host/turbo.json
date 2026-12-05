@@ -54,6 +54,10 @@
     "engine-host": {
       "cache": false,
       "tags": ["work:on-demand"]
+    },
+    "resave-diff": {
+      "cache": false,
+      "tags": ["work:on-demand"]
     }
   }
 }

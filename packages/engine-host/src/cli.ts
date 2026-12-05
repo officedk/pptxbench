@@ -8,6 +8,7 @@ import {
   EngineHostError,
   LibreOfficeHost,
   deployEngineHost,
+  resavePptxDirectory,
   type ComStep,
   type ExportSlidesRequest,
   type PreflightRequirements,
@@ -23,6 +24,7 @@ const help = `Usage: pptx-engine-host <command> <powerpoint|wps|libreoffice> [op
   open          --input <pptx> [--hidden]
   close         --session <id>
   saveAs        --session <id> --output <pptx>
+  resaveDiff    --input <pptx-directory> [--output <json>]
   captureWindow --session <id> --output <png>
   runSlideshow  --session <id> --steps <json> --output <folder>
   evalCom       --session <id> --expression <json>
@@ -163,6 +165,18 @@ async function run(args: string[]): Promise<void> {
           await host.saveAs(engine, required("session")),
         );
         break;
+      case "resaveDiff": {
+        const report = await resavePptxDirectory(
+          host,
+          engine,
+          required("input"),
+        );
+        const json = `${JSON.stringify(report, null, 2)}\n`;
+        if (values.output === undefined) process.stdout.write(json);
+        else await writeFile(values.output, json);
+        if (report.summary.failures) process.exitCode = 1;
+        break;
+      }
       case "captureWindow":
         await writeFile(
           required("output"),

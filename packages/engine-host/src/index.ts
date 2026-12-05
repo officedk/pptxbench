@@ -13,6 +13,21 @@ export { deployEngineHost } from "./deploy.ts";
 export { EngineHostError } from "./error.ts";
 export { LibreOfficeHost } from "./libreoffice.ts";
 export { rasterizePdf } from "./rasterize.ts";
+export {
+  diffPptxArchives,
+  diffXmlParts,
+  resavePptxDirectory,
+  type ArchiveDifferences,
+  type ArchiveDifferenceSummary,
+  type ResavedFileDiff,
+  type ResavedPartDiff,
+  type ResaveDiffReport,
+  type ResaveDiffSummary,
+  type ResaveHost,
+  type XmlDifference,
+  type XmlDifferenceKind,
+  type XmlDifferenceType,
+} from "./resave-diff.ts";
 
 export type WindowsEngine = "powerpoint" | "wps";
 
