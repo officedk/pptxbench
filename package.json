@@ -15,7 +15,8 @@
     "boundaries": "turbo boundaries",
     "verule": "verule check",
     "replay": "node scripts/replay.ts",
-    "replay:check": "node scripts/replay.ts --check",
+    "snapshot:pack": "node scripts/pack-snapshot.ts",
+    "test:snapshot": "node --conditions=source --test --test-reporter=spec 'test/**/*.test.ts'",
     "publication:pack": "turbo run build && changeset pack --out-dir .changeset/packed",
     "publication:publish": "changeset publish --from-pack-dir .changeset/packed"
   },

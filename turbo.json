@@ -61,8 +61,18 @@
       "cache": false,
       "tags": ["work:on-demand"]
     },
-    "//#replay:check": {
+    "//#snapshot:pack": {
       "cache": false,
+      "tags": ["work:on-demand"]
+    },
+    "//#test:snapshot": {
+      "dependsOn": ["^typecheck"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "packages/*/src/**",
+        "packages/*/package.json"
+      ],
+      "outputs": [],
       "tags": ["quality:heavy"]
     },
     "//#publication:pack": {
