@@ -20,7 +20,14 @@ export interface ResaveHost {
 export type XmlDifferenceKind = "element" | "attribute" | "text";
 export type XmlDifferenceType = "added" | "removed" | "changed";
 
-/** One semantic XML change, addressed by an element path in the resaved part. */
+/**
+ * One semantic XML change.
+ *
+ * `path` addresses the element that carries the change. Attribute and text
+ * differences and added elements use the resaved tree, where the element
+ * exists. A removed element no longer exists there, so its path addresses the
+ * source tree instead; sibling indexes can differ between the two trees.
+ */
 export interface XmlDifference {
   type: XmlDifferenceType;
   kind: XmlDifferenceKind;
@@ -58,6 +65,7 @@ export interface ArchiveDifferences {
 export interface ResavedFileDiff {
   /** Path relative to the input directory, always using `/` separators. */
   file: string;
+  /** Source size in bytes, or 0 when the file could not be read. */
   sourceBytes: number;
   resavedBytes: number | null;
   /** Only parts with a difference are listed; identical parts stay implicit. */
@@ -264,8 +272,9 @@ export async function resavePptxDirectory(
     changed: 0,
   };
   for (const file of names) {
-    const source = await readFile(join(input, ...file.split("/")));
+    let source: Uint8Array | undefined;
     try {
+      source = await readFile(join(input, ...file.split("/")));
       const resaved = await resave(host, engine, source);
       const archive = diffPptxArchives(source, resaved);
       files.push({
@@ -286,7 +295,7 @@ export async function resavePptxDirectory(
     } catch (error) {
       files.push({
         file,
-        sourceBytes: source.length,
+        sourceBytes: source?.length ?? 0,
         resavedBytes: null,
         parts: [],
         error: failureOf(error),
