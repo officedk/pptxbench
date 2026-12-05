@@ -37,6 +37,7 @@ void test("preflight reports the engine version and blocks changed fonts", async
           sessionId: 1,
           signature: "Valid",
           signer: "Microsoft Corporation",
+          fonts: expected.fonts.map((font) => ({ ...font, scope: "machine" })),
         }),
       );
     } else {
@@ -57,10 +58,15 @@ void test("preflight reports the engine version and blocks changed fonts", async
   assert.ok(address && typeof address === "object");
   const host = new EngineHost({ endpoint: `http://127.0.0.1:${address.port}` });
   context.after(() => host.dispose());
-  assert.equal(
-    (await host.preflight("powerpoint", expected)).version,
-    "16.0.1.2",
-  );
+  const report = await host.preflight("powerpoint", expected);
+  assert.equal(report.version, "16.0.1.2");
+  assert.deepEqual(report.fonts, [
+    {
+      fileName: "Example.ttf",
+      sha256: "a".repeat(64),
+      scope: "machine",
+    },
+  ]);
   await assert.rejects(
     host.preflight("powerpoint", {
       ...expected,
@@ -71,6 +77,48 @@ void test("preflight reports the engine version and blocks changed fonts", async
       error.code === "font-mismatch" &&
       error.details?.fileName === "Example.ttf",
   );
+});
+
+void test("preflight rejects required fonts installed for the current user only", async (context) => {
+  const requirements = {
+    osVersion: "10.0.26200",
+    version: "16.0.1.2",
+    fonts: [{ fileName: "Example.ttf", sha256: "a".repeat(64) }],
+  };
+  const server = createServer(async (request, response) => {
+    assert.equal(request.url, "/preflight");
+    request.resume();
+    response.setHeader("Content-Type", "application/json");
+    response.end(
+      JSON.stringify({
+        engine: "powerpoint",
+        ...requirements,
+        sessionId: 1,
+        signature: "Valid",
+        signer: "Microsoft Corporation",
+        fonts: requirements.fonts.map((font) => ({ ...font, scope: "user" })),
+      }),
+    );
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const host = new EngineHost({ endpoint: `http://127.0.0.1:${address.port}` });
+  context.after(() => host.dispose());
+  await assert.rejects(host.preflight("powerpoint", requirements), (error) => {
+    assert.ok(error instanceof EngineHostError);
+    assert.equal(error.code, "font-scope");
+    assert.match(error.message, /Example\.ttf/);
+    assert.match(error.message, /user scope/);
+    assert.match(error.message, /machine scope/);
+    assert.deepEqual(error.details, {
+      fileName: "Example.ttf",
+      scope: "user",
+    });
+    return true;
+  });
 });
 
 void test("exports native PNG bytes and rasterizes selected PDF pages at the requested size", async (context) => {

@@ -73,6 +73,7 @@ const comResult = z.object({
   value: z.union([z.string(), z.number(), z.boolean(), z.null()]),
 });
 
+/** A font that must be installed machine-wide with the given SHA-256. */
 export interface RequiredFont {
   fileName: string;
   sha256: string;
@@ -91,7 +92,16 @@ const preflightReport = z.object({
   sessionId: z.number().int().positive(),
   signature: z.literal("Valid"),
   signer: z.string().min(1),
-  fonts: z.array(z.object({ fileName: z.string(), sha256: z.string() })),
+  fonts: z.array(
+    z.object({
+      fileName: z.string(),
+      sha256: z.string(),
+      // Daemons deployed before machine-only font verification omit the scope.
+      // The client rejects those reports instead of assuming a valid install;
+      // only "machine" satisfies a requirement.
+      scope: z.enum(["machine", "user"]).optional(),
+    }),
+  ),
 });
 
 export type PreflightReport = z.infer<typeof preflightReport>;
@@ -146,13 +156,38 @@ export class EngineHost {
       );
     }
     for (const font of requirements.fonts) {
-      if (
-        !report.fonts.some(
-          (actual) =>
-            actual.fileName === font.fileName &&
-            actual.sha256.toLowerCase() === font.sha256.toLowerCase(),
-        )
-      ) {
+      const actual = report.fonts.find(
+        (candidate) => candidate.fileName === font.fileName,
+      );
+      if (!actual) {
+        throw new EngineHostError(
+          "font-mismatch",
+          "The host did not verify a required font.",
+          {
+            fileName: font.fileName,
+          },
+        );
+      }
+      if (actual.scope === "user") {
+        throw new EngineHostError(
+          "font-scope",
+          `Required font ${font.fileName} is installed at user scope; install it at machine scope before collecting.`,
+          {
+            fileName: font.fileName,
+            scope: actual.scope,
+          },
+        );
+      }
+      if (actual.scope !== "machine") {
+        throw new EngineHostError(
+          "protocol",
+          "The host did not report the installation scope of a required font.",
+          {
+            fileName: font.fileName,
+          },
+        );
+      }
+      if (actual.sha256.toLowerCase() !== font.sha256.toLowerCase()) {
         throw new EngineHostError(
           "font-mismatch",
           "The host did not verify a required font.",

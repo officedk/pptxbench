@@ -48,19 +48,37 @@ function Get-Preflight($Requirements) {
         }
     }
 
-    $registeredFonts = @{}
-    foreach ($scope in @('HKLM:', 'HKCU:')) {
-        $key = Get-Item -LiteralPath "$scope\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts" -ErrorAction SilentlyContinue
-        if ($null -eq $key) { continue }
+    $fontStore = Join-Path $env:WINDIR 'Fonts'
+    $machineFonts = @{}
+    $machineKey = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts' -ErrorAction SilentlyContinue
+    if ($null -ne $machineKey) {
         try {
-            foreach ($valueName in $key.GetValueNames()) {
-                $path = [string]$key.GetValue($valueName)
+            foreach ($valueName in $machineKey.GetValueNames()) {
+                $path = [Environment]::ExpandEnvironmentVariables([string]$machineKey.GetValue($valueName))
                 if (-not $path) { continue }
-                if (-not [IO.Path]::IsPathRooted($path)) { $path = Join-Path "$env:WINDIR\Fonts" $path }
                 $name = [IO.Path]::GetFileName($path)
-                $registeredFonts[$name] = @($registeredFonts[$name] | Where-Object { $_ }) + $path
+                $installed = Join-Path $fontStore $name
+                # A machine-wide registration only counts while the file is in the Windows font store.
+                if (Test-Path -LiteralPath $installed -PathType Leaf) { $machineFonts[$name] = $installed }
             }
-        } finally { $key.Dispose() }
+        } finally { $machineKey.Dispose() }
+    }
+    # User-level installs do not satisfy a requirement, but reporting them lets
+    # the client name the wrong installation scope instead of a missing font.
+    $userFonts = @{}
+    $userKey = Get-Item -LiteralPath 'HKCU:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts' -ErrorAction SilentlyContinue
+    if ($null -ne $userKey) {
+        try {
+            foreach ($valueName in $userKey.GetValueNames()) {
+                $path = [Environment]::ExpandEnvironmentVariables([string]$userKey.GetValue($valueName))
+                if (-not $path) { continue }
+                if (-not [IO.Path]::IsPathRooted($path)) {
+                    $path = Join-Path (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts') $path
+                }
+                $name = [IO.Path]::GetFileName($path)
+                if (Test-Path -LiteralPath $path -PathType Leaf) { $userFonts[$name] = $path }
+            }
+        } finally { $userKey.Dispose() }
     }
     $verified = @(foreach ($font in $Requirements.fonts) {
         $name = [string]$font.fileName
@@ -68,17 +86,21 @@ function Get-Preflight($Requirements) {
         if ($name -notmatch '^[^\\/:*?"<>|]+\.(ttf|otf|ttc)$' -or $expected -notmatch '^[0-9a-f]{64}$') {
             Fail 'invalid-font' 'Specify a font file name and its SHA-256 hash.'
         }
-        $paths = @($registeredFonts[$name] | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) })
-        if (-not $paths.Count) { Fail 'font-missing' 'A required font is not installed.' @{ fileName = $name } }
-        foreach ($path in $paths) {
-            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($machineFonts.ContainsKey($name)) {
+            $hash = (Get-FileHash -LiteralPath ([string]$machineFonts[$name]) -Algorithm SHA256).Hash.ToLowerInvariant()
             if ($hash -ine $expected) {
                 Fail 'font-mismatch' 'An installed font file hash differs from the required hash.' @{
-                    fileName = $name; expectedSha256 = $expected; actualSha256 = $hash
+                    fileName = $name; expectedSha256 = $expected; actualSha256 = $hash; scope = 'machine'
                 }
             }
+            @{ fileName = $name; sha256 = $hash; scope = 'machine' }
+        } elseif ($userFonts.ContainsKey($name)) {
+            # Report user-level installs so the client can reject them with the scope.
+            $hash = (Get-FileHash -LiteralPath ([string]$userFonts[$name]) -Algorithm SHA256).Hash.ToLowerInvariant()
+            @{ fileName = $name; sha256 = $hash; scope = 'user' }
+        } else {
+            Fail 'font-missing' 'A required font is not installed.' @{ fileName = $name }
         }
-        @{ fileName = $name; sha256 = $expected.ToLowerInvariant() }
     })
     return @{
         engine = $Engine; osVersion = $osVersion; version = $info.Version; sessionId = $script:sessionId
