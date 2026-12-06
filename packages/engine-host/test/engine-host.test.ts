@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -35,6 +36,127 @@ async function startPreflightHost(
   const host = new EngineHost({ endpoint: `http://127.0.0.1:${address.port}` });
   context.after(() => host.dispose());
   return host;
+}
+
+const preflightScript = fileURLToPath(
+  new URL("../windows/preflight.ps1", import.meta.url),
+);
+const powerShellCandidates =
+  process.platform === "win32" ? ["pwsh", "powershell.exe"] : ["pwsh"];
+
+/** Quote one literal for a PowerShell command line or single-quoted string. */
+function quotePowerShell(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+async function runPowerShell(
+  context: TestContext,
+  script: string,
+): Promise<string | undefined> {
+  const run = promisify(execFile);
+  for (const executable of powerShellCandidates) {
+    try {
+      const { stdout } = await run(
+        executable,
+        [
+          "-NoLogo",
+          "-NoProfile",
+          "-NonInteractive",
+          "-ExecutionPolicy",
+          "Bypass",
+          "-Command",
+          `[Console]::OutputEncoding = [Text.Encoding]::UTF8\n${script}`,
+        ],
+        { timeout: 30_000 },
+      );
+      return stdout.trim();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
+      throw error;
+    }
+  }
+  context.skip(
+    "PowerShell is required to exercise the Windows preflight font resolver.",
+  );
+  return undefined;
+}
+
+type FontFolders = {
+  store: string;
+  userStore: string;
+  elsewhere: string;
+};
+
+async function createFontFolders(context: TestContext): Promise<FontFolders> {
+  const root = await mkdtemp(join(tmpdir(), "engine-host-fonts-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const store = join(root, "store");
+  const userStore = join(root, "user-store");
+  const elsewhere = join(root, "elsewhere");
+  await Promise.all([mkdir(store), mkdir(userStore), mkdir(elsewhere)]);
+  return { store, userStore, elsewhere };
+}
+
+async function createFontFile(
+  folder: string,
+  name: string,
+  content = name,
+): Promise<{ path: string; sha256: string }> {
+  const path = join(folder, name);
+  const bytes = Buffer.from(`font fixture: ${content}`);
+  await writeFile(path, bytes);
+  return { path, sha256: createHash("sha256").update(bytes).digest("hex") };
+}
+
+type FontVerification = {
+  ok: boolean;
+  fonts?: { fileName: string; sha256: string; scope: "machine" | "user" }[];
+  code?: string;
+  details?: Record<string, unknown>;
+};
+
+async function verifyFonts(
+  context: TestContext,
+  request: {
+    store: string;
+    userStore: string;
+    machine: readonly string[];
+    user: readonly string[];
+    requirements: {
+      fonts: readonly { fileName: string; sha256: string }[];
+    };
+  },
+): Promise<FontVerification | undefined> {
+  const folder = await mkdtemp(join(tmpdir(), "engine-host-font-request-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const requestPath = join(folder, "request.json");
+  await writeFile(requestPath, JSON.stringify(request));
+  const output = await runPowerShell(
+    context,
+    `
+$ErrorActionPreference = 'Stop'
+# daemon.ps1 supplies Fail before it dot-sources preflight.ps1.
+function Fail([string]$Code, [string]$Message, $Details) {
+    $errorValue = [InvalidOperationException]::new($Message)
+    $errorValue.Data['Code'] = $Code
+    if ($null -ne $Details) { $errorValue.Data['Details'] = $Details }
+    throw $errorValue
+}
+. ${quotePowerShell(preflightScript)}
+$request = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText(${quotePowerShell(requestPath)}))
+$machine = Get-FontCandidates @(foreach ($path in @($request.machine)) { @{ Path = $path } }) ([string]$request.store)
+$user = Get-FontCandidates @(foreach ($path in @($request.user)) { @{ Path = $path } }) ([string]$request.userStore)
+try {
+    $fonts = @(Get-VerifiedFonts $request.requirements $machine $user)
+    @{ ok = $true; fonts = $fonts } | ConvertTo-Json -Depth 6 -Compress
+} catch {
+    @{ ok = $false; code = [string]$_.Exception.Data['Code']; details = $_.Exception.Data['Details'] } | ConvertTo-Json -Depth 6 -Compress
+}
+`,
+  );
+  return output === undefined
+    ? undefined
+    : (JSON.parse(output) as FontVerification);
 }
 
 void test("preflight reports the engine version and blocks changed fonts", async (context) => {
@@ -232,6 +354,184 @@ void test("preflight rejects a font whose reported hash differs from the require
     assert.ok(error instanceof EngineHostError);
     assert.equal(error.code, "font-mismatch");
     assert.deepEqual(error.details, { fileName: "Example.ttf" });
+    return true;
+  });
+});
+
+void test("preflight accepts a machine font registered by an absolute path outside the font store", async (context) => {
+  const { store, userStore, elsewhere } = await createFontFolders(context);
+  const font = await createFontFile(elsewhere, "Example.ttf");
+  const result = await verifyFonts(context, {
+    store,
+    userStore,
+    machine: [font.path],
+    user: [],
+    requirements: {
+      fonts: [{ fileName: "Example.ttf", sha256: font.sha256 }],
+    },
+  });
+  if (result === undefined) return;
+  assert.deepEqual(result, {
+    ok: true,
+    fonts: [{ fileName: "Example.ttf", sha256: font.sha256, scope: "machine" }],
+  });
+});
+
+void test("preflight resolves a machine font file name through the Windows font store", async (context) => {
+  const { store, userStore } = await createFontFolders(context);
+  const font = await createFontFile(store, "Example.ttf");
+  const result = await verifyFonts(context, {
+    store,
+    userStore,
+    machine: ["Example.ttf"],
+    user: [],
+    requirements: {
+      fonts: [{ fileName: "example.TTF", sha256: font.sha256 }],
+    },
+  });
+  if (result === undefined) return;
+  assert.deepEqual(result, {
+    ok: true,
+    fonts: [{ fileName: "example.TTF", sha256: font.sha256, scope: "machine" }],
+  });
+});
+
+void test("preflight reports a font installed only for the current user at user scope", async (context) => {
+  const { store, userStore } = await createFontFolders(context);
+  const font = await createFontFile(userStore, "Example.ttf");
+  const result = await verifyFonts(context, {
+    store,
+    userStore,
+    machine: [],
+    user: ["Example.ttf"],
+    requirements: {
+      fonts: [{ fileName: "Example.ttf", sha256: font.sha256 }],
+    },
+  });
+  if (result === undefined) return;
+  assert.deepEqual(result, {
+    ok: true,
+    fonts: [{ fileName: "Example.ttf", sha256: font.sha256, scope: "user" }],
+  });
+});
+
+void test("preflight fails with font-missing when a registered machine font file is absent", async (context) => {
+  const { store, userStore, elsewhere } = await createFontFolders(context);
+  const result = await verifyFonts(context, {
+    store,
+    userStore,
+    machine: ["Missing.ttf", join(elsewhere, "Missing.ttf")],
+    user: [],
+    requirements: {
+      fonts: [{ fileName: "Missing.ttf", sha256: "a".repeat(64) }],
+    },
+  });
+  if (result === undefined) return;
+  assert.deepEqual(result, {
+    ok: false,
+    code: "font-missing",
+    details: { fileName: "Missing.ttf" },
+  });
+});
+
+void test("preflight accepts a machine font when any registered path matches the hash", async (context) => {
+  const { store, userStore, elsewhere } = await createFontFolders(context);
+  await createFontFile(store, "Example.ttf", "stale store copy");
+  const font = await createFontFile(elsewhere, "Example.ttf", "current copy");
+  const result = await verifyFonts(context, {
+    store,
+    userStore,
+    machine: ["Example.ttf", font.path],
+    user: [],
+    requirements: {
+      fonts: [{ fileName: "Example.ttf", sha256: font.sha256 }],
+    },
+  });
+  if (result === undefined) return;
+  assert.deepEqual(result, {
+    ok: true,
+    fonts: [{ fileName: "Example.ttf", sha256: font.sha256, scope: "machine" }],
+  });
+});
+
+void test("preflight resolves registered font paths with explicit drive, UNC, and root boundaries", async (context) => {
+  const { store, elsewhere } = await createFontFolders(context);
+  const absolute = join(elsewhere, "Example.ttf");
+  const cases = [
+    { input: "Example.ttf", expected: join(store, "Example.ttf") },
+    { input: absolute, expected: absolute },
+    { input: "D:\\Fonts\\Example.ttf", expected: "D:\\Fonts\\Example.ttf" },
+    { input: "D:/Fonts/Example.ttf", expected: "D:/Fonts/Example.ttf" },
+    {
+      input: "\\\\server\\share\\Example.ttf",
+      expected: "\\\\server\\share\\Example.ttf",
+    },
+    { input: "\\Fonts\\Example.ttf", expected: null },
+    { input: "C:Fonts\\Example.ttf", expected: null },
+  ] as const;
+  const folder = await mkdtemp(join(tmpdir(), "engine-host-font-paths-"));
+  context.after(() => rm(folder, { recursive: true, force: true }));
+  const requestPath = join(folder, "request.json");
+  await writeFile(
+    requestPath,
+    JSON.stringify({ store, inputs: cases.map(({ input }) => input) }),
+  );
+  const output = await runPowerShell(
+    context,
+    `
+$ErrorActionPreference = 'Stop'
+. ${quotePowerShell(preflightScript)}
+$request = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText(${quotePowerShell(requestPath)}))
+$resolved = @(foreach ($inputPath in @($request.inputs)) {
+    @{ input = $inputPath; path = Resolve-FontPath $inputPath ([string]$request.store) }
+})
+$resolved | ConvertTo-Json -Depth 4 -Compress
+`,
+  );
+  if (output === undefined) return;
+  const resolved = JSON.parse(output) as {
+    input: string;
+    path: string | null;
+  }[];
+  assert.deepEqual(
+    resolved.map(({ input, path }) => ({ input, path })),
+    cases.map(({ input, expected }) => ({ input, path: expected })),
+  );
+});
+
+void test("preflight surfaces a missing font reported by the Windows daemon", async (context) => {
+  const font = { fileName: "Missing.ttf", sha256: "a".repeat(64) };
+  const requirements = {
+    osVersion: "10.0.26200",
+    version: "16.0.1.2",
+    fonts: [font],
+  };
+  const server = createServer((request, response) => {
+    assert.equal(request.url, "/preflight");
+    request.resume();
+    response.setHeader("Content-Type", "application/json");
+    response.writeHead(422);
+    response.end(
+      JSON.stringify({
+        code: "font-missing",
+        message: "A required font is not installed.",
+        details: { fileName: "Missing.ttf" },
+      }),
+    );
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => server.close());
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const host = new EngineHost({
+    endpoint: `http://127.0.0.1:${address.port}`,
+  });
+  context.after(() => host.dispose());
+  await assert.rejects(host.preflight("powerpoint", requirements), (error) => {
+    assert.ok(error instanceof EngineHostError);
+    assert.equal(error.code, "font-missing");
+    assert.deepEqual(error.details, { fileName: "Missing.ttf" });
     return true;
   });
 });
