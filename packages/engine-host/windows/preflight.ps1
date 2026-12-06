@@ -49,61 +49,122 @@ function Get-Preflight($Requirements) {
     }
 
     $fontStore = Join-Path $env:WINDIR 'Fonts'
-    $machineFonts = @{}
-    $machineKey = Get-Item -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts' -ErrorAction SilentlyContinue
-    if ($null -ne $machineKey) {
-        try {
-            foreach ($valueName in $machineKey.GetValueNames()) {
-                $path = [Environment]::ExpandEnvironmentVariables([string]$machineKey.GetValue($valueName))
-                if (-not $path) { continue }
-                $name = [IO.Path]::GetFileName($path)
-                $installed = Join-Path $fontStore $name
-                # A machine-wide registration only counts while the file is in the Windows font store.
-                if (Test-Path -LiteralPath $installed -PathType Leaf) { $machineFonts[$name] = $installed }
-            }
-        } finally { $machineKey.Dispose() }
-    }
+    $machineFonts = Get-RegisteredFonts 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts' $fontStore
     # User-level installs do not satisfy a requirement, but reporting them lets
     # the client name the wrong installation scope instead of a missing font.
-    $userFonts = @{}
-    $userKey = Get-Item -LiteralPath 'HKCU:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts' -ErrorAction SilentlyContinue
-    if ($null -ne $userKey) {
-        try {
-            foreach ($valueName in $userKey.GetValueNames()) {
-                $path = [Environment]::ExpandEnvironmentVariables([string]$userKey.GetValue($valueName))
-                if (-not $path) { continue }
-                if (-not [IO.Path]::IsPathRooted($path)) {
-                    $path = Join-Path (Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts') $path
-                }
-                $name = [IO.Path]::GetFileName($path)
-                if (Test-Path -LiteralPath $path -PathType Leaf) { $userFonts[$name] = $path }
-            }
-        } finally { $userKey.Dispose() }
+    $userStore = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Fonts'
+    $userFonts = Get-RegisteredFonts 'HKCU:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts' $userStore
+    $verified = @(Get-VerifiedFonts $Requirements $machineFonts $userFonts)
+    return @{
+        engine = $Engine; osVersion = $osVersion; version = $info.Version; sessionId = $script:sessionId
+        signature = [string]$certificate.Status; signer = $signer; fonts = $verified
     }
-    $verified = @(foreach ($font in $Requirements.fonts) {
+}
+
+function Test-FontPathAbsolute([string]$Path) {
+    # Font registry values are Windows paths. Drive-absolute and UNC paths are
+    # absolute; root-relative values such as "\Fonts\a.ttf" and drive-relative
+    # values such as "C:Fonts\a.ttf" are not. Windows PowerShell 5.1 runs on
+    # .NET Framework, which has no Path.IsPathFullyQualified. Accept POSIX
+    # absolute paths only when this resolver runs on a POSIX host for tests.
+    if ($Path -match '^[A-Za-z]:[\\/]') { return $true }
+    if ($Path -match '^\\\\[^\\/]+[\\/][^\\/]+') { return $true }
+    if ([IO.Path]::DirectorySeparatorChar -eq '/' -and $Path -match '^/') { return $true }
+    return $false
+}
+
+function Resolve-FontPath([string]$RegisteredPath, [string]$FontStore) {
+    if (-not $RegisteredPath) { return $null }
+    $path = [Environment]::ExpandEnvironmentVariables($RegisteredPath).Trim()
+    # Some installers store the value wrapped in double quotes, optionally
+    # with surrounding whitespace.
+    if ($path.Length -ge 2 -and $path.StartsWith('"') -and $path.EndsWith('"')) {
+        $path = $path.Substring(1, $path.Length - 2).Trim()
+    }
+    if (-not $path) { return $null }
+    if (Test-FontPathAbsolute $path) { return $path }
+    # A rooted but not fully qualified value has no volume, so joining it
+    # would silently resolve against the daemon's current drive.
+    if ([IO.Path]::IsPathRooted($path) -or $path -match '^[\\/]' -or $path -match '^[A-Za-z]:') {
+        return $null
+    }
+    # Only a bare file name may resolve inside the font store. Relative paths
+    # with directory separators or parent traversal could escape it.
+    if ($path -match '[\\/]' -or $path.Contains('..')) { return $null }
+    return [IO.Path]::Combine($FontStore, $path)
+}
+
+function Get-FontCandidates($Entries, [string]$FontStore) {
+    $fonts = @{}
+    foreach ($entry in $Entries) {
+        $path = Resolve-FontPath ([string]$entry.Path) $FontStore
+        if (-not $path) { continue }
+        $name = [IO.Path]::GetFileName($path)
+        if (-not $name) { continue }
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
+        if ($fonts.ContainsKey($name)) {
+            $fonts[$name] = @($fonts[$name]) + $path
+        } else {
+            $fonts[$name] = @($path)
+        }
+    }
+    return $fonts
+}
+
+function Get-RegisteredFonts([string]$KeyPath, [string]$FontStore) {
+    $entries = @()
+    $key = Get-Item -LiteralPath $KeyPath -ErrorAction SilentlyContinue
+    if ($null -eq $key) { return @{} }
+    try {
+        foreach ($valueName in @($key.GetValueNames())) {
+            $entries += @{ Path = [string]$key.GetValue($valueName) }
+        }
+    } finally { $key.Dispose() }
+    return Get-FontCandidates $entries $FontStore
+}
+
+function Get-VerifiedFonts($Requirements, $MachineFonts, $UserFonts) {
+    $verified = @()
+    foreach ($font in $Requirements.fonts) {
         $name = [string]$font.fileName
         $expected = [string]$font.sha256
         if ($name -notmatch '^[^\\/:*?"<>|]+\.(ttf|otf|ttc)$' -or $expected -notmatch '^[0-9a-f]{64}$') {
             Fail 'invalid-font' 'Specify a font file name and its SHA-256 hash.'
         }
-        if ($machineFonts.ContainsKey($name)) {
-            $hash = (Get-FileHash -LiteralPath ([string]$machineFonts[$name]) -Algorithm SHA256).Hash.ToLowerInvariant()
-            if ($hash -ine $expected) {
-                Fail 'font-mismatch' 'An installed font file hash differs from the required hash.' @{
-                    fileName = $name; expectedSha256 = $expected; actualSha256 = $hash; scope = 'machine'
-                }
-            }
-            @{ fileName = $name; sha256 = $hash; scope = 'machine' }
-        } elseif ($userFonts.ContainsKey($name)) {
-            # Report user-level installs so the client can reject them with the scope.
-            $hash = (Get-FileHash -LiteralPath ([string]$userFonts[$name]) -Algorithm SHA256).Hash.ToLowerInvariant()
-            @{ fileName = $name; sha256 = $hash; scope = 'user' }
-        } else {
-            Fail 'font-missing' 'A required font is not installed.' @{ fileName = $name }
+        $machinePaths = @()
+        if ($MachineFonts.ContainsKey($name)) { $machinePaths = @($MachineFonts[$name]) }
+        $machineHash = $null
+        $matched = $false
+        foreach ($path in $machinePaths) {
+            $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($null -eq $machineHash) { $machineHash = $hash }
+            if ($hash -ieq $expected) { $machineHash = $hash; $matched = $true; break }
         }
-    })
-    return @{
-        engine = $Engine; osVersion = $osVersion; version = $info.Version; sessionId = $script:sessionId
-        signature = [string]$certificate.Status; signer = $signer; fonts = $verified
+        if ($matched) {
+            $verified += @{ fileName = $name; sha256 = $machineHash; scope = 'machine' }
+            continue
+        }
+        if ($machinePaths.Count -gt 0) {
+            Fail 'font-mismatch' 'An installed font file hash differs from the required hash.' @{
+                fileName = $name; expectedSha256 = $expected; actualSha256 = $machineHash; scope = 'machine'
+            }
+        }
+        # Report user-level installs so the client can reject them with the scope.
+        # Report the matching candidate when present; otherwise fall back to the
+        # first one.
+        $userPaths = @()
+        if ($UserFonts.ContainsKey($name)) { $userPaths = @($UserFonts[$name]) }
+        if ($userPaths.Count -gt 0) {
+            $userHash = $null
+            foreach ($path in $userPaths) {
+                $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($null -eq $userHash) { $userHash = $hash }
+                if ($hash -ieq $expected) { $userHash = $hash; break }
+            }
+            $verified += @{ fileName = $name; sha256 = $userHash; scope = 'user' }
+            continue
+        }
+        Fail 'font-missing' 'A required font is not installed.' @{ fileName = $name }
     }
+    return $verified
 }
