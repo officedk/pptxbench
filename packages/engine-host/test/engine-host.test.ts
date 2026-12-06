@@ -75,6 +75,14 @@ async function runPowerShell(
       throw error;
     }
   }
+  if (
+    process.env["CI"] === "true" ||
+    process.env["PPTXBENCH_REQUIRE_PWSH"] === "1"
+  ) {
+    throw new Error(
+      "PowerShell is required to exercise the Windows preflight font resolver.",
+    );
+  }
   context.skip(
     "PowerShell is required to exercise the Windows preflight font resolver.",
   );
@@ -415,6 +423,50 @@ void test("preflight reports a font installed only for the current user at user 
   });
 });
 
+void test("preflight hashes every user font candidate and reports a matching one", async (context) => {
+  const { store, userStore, elsewhere } = await createFontFolders(context);
+  const first = await createFontFile(
+    userStore,
+    "Example.ttf",
+    "stale user copy",
+  );
+  const matching = await createFontFile(
+    elsewhere,
+    "Example.ttf",
+    "current user copy",
+  );
+  const request = {
+    store,
+    userStore,
+    machine: [],
+    user: ["Example.ttf", matching.path],
+  };
+  const result = await verifyFonts(context, {
+    ...request,
+    requirements: {
+      fonts: [{ fileName: "Example.ttf", sha256: matching.sha256 }],
+    },
+  });
+  if (result === undefined) return;
+  assert.deepEqual(result, {
+    ok: true,
+    fonts: [
+      { fileName: "Example.ttf", sha256: matching.sha256, scope: "user" },
+    ],
+  });
+
+  const fallback = await verifyFonts(context, {
+    ...request,
+    requirements: {
+      fonts: [{ fileName: "Example.ttf", sha256: "b".repeat(64) }],
+    },
+  });
+  assert.deepEqual(fallback, {
+    ok: true,
+    fonts: [{ fileName: "Example.ttf", sha256: first.sha256, scope: "user" }],
+  });
+});
+
 void test("preflight fails with font-missing when a registered machine font file is absent", async (context) => {
   const { store, userStore, elsewhere } = await createFontFolders(context);
   const result = await verifyFonts(context, {
@@ -431,6 +483,33 @@ void test("preflight fails with font-missing when a registered machine font file
     ok: false,
     code: "font-missing",
     details: { fileName: "Missing.ttf" },
+  });
+});
+
+void test("preflight rejects relative registered paths that contain directory separators", async (context) => {
+  const { store, userStore } = await createFontFolders(context);
+  const nested = join(store, "Sub");
+  await mkdir(nested);
+  const font = await createFontFile(nested, "Example.ttf");
+  if (process.platform !== "win32") {
+    // A backslash is a literal file name character on POSIX, so create the
+    // file that an unsafe join would resolve and accept.
+    await createFontFile(store, "Sub\\Example.ttf");
+  }
+  const result = await verifyFonts(context, {
+    store,
+    userStore,
+    machine: ["Sub\\Example.ttf", "Sub/Example.ttf"],
+    user: [],
+    requirements: {
+      fonts: [{ fileName: "Example.ttf", sha256: font.sha256 }],
+    },
+  });
+  if (result === undefined) return;
+  assert.deepEqual(result, {
+    ok: false,
+    code: "font-missing",
+    details: { fileName: "Example.ttf" },
   });
 });
 
@@ -460,7 +539,13 @@ void test("preflight resolves registered font paths with explicit drive, UNC, an
   const cases = [
     { input: "Example.ttf", expected: join(store, "Example.ttf") },
     { input: absolute, expected: absolute },
+    { input: `"${absolute}"`, expected: absolute },
+    { input: `  "${absolute}"  `, expected: absolute },
     { input: "D:\\Fonts\\Example.ttf", expected: "D:\\Fonts\\Example.ttf" },
+    {
+      input: '"D:\\Fonts\\Example.ttf"',
+      expected: "D:\\Fonts\\Example.ttf",
+    },
     { input: "D:/Fonts/Example.ttf", expected: "D:/Fonts/Example.ttf" },
     {
       input: "\\\\server\\share\\Example.ttf",
@@ -474,6 +559,11 @@ void test("preflight resolves registered font paths with explicit drive, UNC, an
       expected: process.platform === "win32" ? null : "/Fonts/Example.ttf",
     },
     { input: "C:Fonts\\Example.ttf", expected: null },
+    { input: "Sub\\Example.ttf", expected: null },
+    { input: "Sub/Example.ttf", expected: null },
+    { input: "..\\Example.ttf", expected: null },
+    { input: "../Example.ttf", expected: null },
+    { input: '""', expected: null },
   ] as const;
   const folder = await mkdtemp(join(tmpdir(), "engine-host-font-paths-"));
   context.after(() => rm(folder, { recursive: true, force: true }));
