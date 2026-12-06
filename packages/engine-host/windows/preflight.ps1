@@ -75,7 +75,12 @@ function Test-FontPathAbsolute([string]$Path) {
 
 function Resolve-FontPath([string]$RegisteredPath, [string]$FontStore) {
     if (-not $RegisteredPath) { return $null }
-    $path = [Environment]::ExpandEnvironmentVariables($RegisteredPath)
+    $path = [Environment]::ExpandEnvironmentVariables($RegisteredPath).Trim()
+    # Some installers store the value wrapped in double quotes, optionally
+    # with surrounding whitespace.
+    if ($path.Length -ge 2 -and $path.StartsWith('"') -and $path.EndsWith('"')) {
+        $path = $path.Substring(1, $path.Length - 2).Trim()
+    }
     if (-not $path) { return $null }
     if (Test-FontPathAbsolute $path) { return $path }
     # A rooted but not fully qualified value has no volume, so joining it
@@ -83,6 +88,9 @@ function Resolve-FontPath([string]$RegisteredPath, [string]$FontStore) {
     if ([IO.Path]::IsPathRooted($path) -or $path -match '^[\\/]' -or $path -match '^[A-Za-z]:') {
         return $null
     }
+    # Only a bare file name may resolve inside the font store. Relative paths
+    # with directory separators or parent traversal could escape it.
+    if ($path -match '[\\/]' -or $path.Contains('..')) { return $null }
     return [IO.Path]::Combine($FontStore, $path)
 }
 
@@ -142,11 +150,18 @@ function Get-VerifiedFonts($Requirements, $MachineFonts, $UserFonts) {
             }
         }
         # Report user-level installs so the client can reject them with the scope.
+        # Report the matching candidate when present; otherwise fall back to the
+        # first one.
         $userPaths = @()
         if ($UserFonts.ContainsKey($name)) { $userPaths = @($UserFonts[$name]) }
         if ($userPaths.Count -gt 0) {
-            $hash = (Get-FileHash -LiteralPath $userPaths[0] -Algorithm SHA256).Hash.ToLowerInvariant()
-            $verified += @{ fileName = $name; sha256 = $hash; scope = 'user' }
+            $userHash = $null
+            foreach ($path in $userPaths) {
+                $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($null -eq $userHash) { $userHash = $hash }
+                if ($hash -ieq $expected) { $userHash = $hash; break }
+            }
+            $verified += @{ fileName = $name; sha256 = $userHash; scope = 'user' }
             continue
         }
         Fail 'font-missing' 'A required font is not installed.' @{ fileName = $name }
