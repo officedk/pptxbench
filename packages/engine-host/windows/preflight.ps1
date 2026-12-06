@@ -64,11 +64,13 @@ function Get-Preflight($Requirements) {
 function Test-FontPathAbsolute([string]$Path) {
     # Font registry values are Windows paths. Drive-absolute and UNC paths are
     # absolute; root-relative values such as "\Fonts\a.ttf" and drive-relative
-    # values such as "C:Fonts\a.ttf" are not. Recognize the Windows forms even
-    # when this resolver runs on a POSIX host for unit tests.
-    if ([IO.Path]::IsPathFullyQualified($Path)) { return $true }
+    # values such as "C:Fonts\a.ttf" are not. Windows PowerShell 5.1 runs on
+    # .NET Framework, which has no Path.IsPathFullyQualified. Accept POSIX
+    # absolute paths only when this resolver runs on a POSIX host for tests.
     if ($Path -match '^[A-Za-z]:[\\/]') { return $true }
-    return $Path -match '^\\\\[^\\/]+[\\/][^\\/]+'
+    if ($Path -match '^\\\\[^\\/]+[\\/][^\\/]+') { return $true }
+    if ([IO.Path]::DirectorySeparatorChar -eq '/' -and $Path -match '^/') { return $true }
+    return $false
 }
 
 function Resolve-FontPath([string]$RegisteredPath, [string]$FontStore) {

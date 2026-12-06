@@ -467,6 +467,12 @@ void test("preflight resolves registered font paths with explicit drive, UNC, an
       expected: "\\\\server\\share\\Example.ttf",
     },
     { input: "\\Fonts\\Example.ttf", expected: null },
+    {
+      input: "/Fonts/Example.ttf",
+      // A POSIX root is absolute only when the resolver itself runs on POSIX;
+      // Windows sees the same value as a drive-less root-relative path.
+      expected: process.platform === "win32" ? null : "/Fonts/Example.ttf",
+    },
     { input: "C:Fonts\\Example.ttf", expected: null },
   ] as const;
   const folder = await mkdtemp(join(tmpdir(), "engine-host-font-paths-"));
