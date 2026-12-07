@@ -561,6 +561,21 @@ void test("packs a self-contained four-asset release bundle with SHA256SUMS and 
     "--check",
   );
   assert.equal(verified.status, 0, verified.stderr);
+
+  // Re-packing the exact same snapshot into the same bundle directory succeeds idempotently.
+  const repacked = runCli(
+    packScript,
+    snapshot,
+    "--pptxdk",
+    sdk,
+    "--tag",
+    "snapshot-20261207",
+    "--pptxdk-commit",
+    "ef0a0ad3",
+    "--out-dir",
+    bundle,
+  );
+  assert.equal(repacked.status, 0, repacked.stderr);
 });
 
 void test("snapshot:pack rejects invalid tags, mismatched SDK tarballs, and tampered reference reports without partial output", async (t) => {
@@ -746,6 +761,72 @@ void test("snapshot:pack rejects invalid tags, mismatched SDK tarballs, and tamp
   assert.equal(renamed.status, 1, renamed.stdout);
   assert.match(renamed.stderr, /missing groups\.pptxdk/u);
   await assert.rejects(stat(renamedOut), { code: "ENOENT" });
+
+  // Non-destructive output guards: reject overlapping snapshot dir, SDK parent dir, and occupied destinations.
+  const freshSnapshot = path.join(root, "snapshot-safe-guards");
+  await writeSnapshot(freshSnapshot, "0.3.1");
+
+  const overlapSnapshot = runCli(
+    packScript,
+    freshSnapshot,
+    "--pptxdk",
+    validSdk,
+    "--tag",
+    "snapshot-20261207",
+    "--out-dir",
+    freshSnapshot,
+  );
+  assert.equal(overlapSnapshot.status, 1, overlapSnapshot.stdout);
+  assert.match(
+    overlapSnapshot.stderr,
+    /must not equal or contain the snapshot/u,
+  );
+  assert.ok(
+    (await stat(path.join(freshSnapshot, "render-consistency"))).isDirectory(),
+  );
+
+  const sdkDir = path.join(root, "sdk-dir");
+  await mkdir(sdkDir, { recursive: true });
+  const isolatedSdk = await createTarball(sdkDir, "isolated.tgz", {
+    name: "@officedk/pptxdk",
+    version: "0.3.1",
+  });
+  const overlapSdkDir = runCli(
+    packScript,
+    freshSnapshot,
+    "--pptxdk",
+    isolatedSdk,
+    "--tag",
+    "snapshot-20261207",
+    "--out-dir",
+    sdkDir,
+  );
+  assert.equal(overlapSdkDir.status, 1, overlapSdkDir.stdout);
+  assert.match(
+    overlapSdkDir.stderr,
+    /must not contain the source SDK tarball/u,
+  );
+  assert.ok((await stat(isolatedSdk)).isFile());
+
+  const occupied = path.join(root, "occupied-dir");
+  await mkdir(occupied, { recursive: true });
+  await writeFile(path.join(occupied, "keep.txt"), "do not delete\n");
+  const occupiedResult = runCli(
+    packScript,
+    freshSnapshot,
+    "--pptxdk",
+    validSdk,
+    "--tag",
+    "snapshot-20261207",
+    "--out-dir",
+    occupied,
+  );
+  assert.equal(occupiedResult.status, 1, occupiedResult.stdout);
+  assert.match(occupiedResult.stderr, /Destination contains different files/u);
+  assert.equal(
+    await readFile(path.join(occupied, "keep.txt"), "utf8"),
+    "do not delete\n",
+  );
 });
 
 void test("snapshot:release verifies bundle integrity and pushed clean Git state before invoking gh", async (t) => {

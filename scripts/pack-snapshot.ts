@@ -1,4 +1,15 @@
-import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  rm,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -22,6 +33,7 @@ import {
   sha256Hex,
   verifyDeterministicReplay,
   verifySdkMatchesInputs,
+  type SuiteInput,
 } from "./snapshot.ts";
 import { createArchive, type ArchiveEntry } from "./tar.ts";
 
@@ -41,6 +53,138 @@ async function collectEntries(
 
 function countFiles(entries: readonly ArchiveEntry[]): number {
   return entries.filter((entry) => entry.content !== undefined).length;
+}
+
+function hasCode(error: unknown, ...codes: string[]): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    codes.includes(String(error.code))
+  );
+}
+
+async function canonicalPath(target: string): Promise<string> {
+  try {
+    return await realpath(target);
+  } catch (error) {
+    if (!hasCode(error, "ENOENT")) throw error;
+    return path.join(
+      await canonicalPath(path.dirname(target)),
+      path.basename(target),
+    );
+  }
+}
+
+function contains(parent: string, child: string): boolean {
+  const rel = path.relative(parent, child);
+  return (
+    rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel)
+  );
+}
+
+async function assertSafeOutputDirectory(
+  outputDirectory: string,
+  snapshotDirectory: string,
+  inputs: readonly SuiteInput[],
+  sdkTarballPath: string,
+): Promise<{ readonly dest: string; readonly target: string }> {
+  const dest = path.resolve(outputDirectory);
+  const [target, canonicalSnapshot, canonicalSdk] = await Promise.all([
+    canonicalPath(dest),
+    realpath(snapshotDirectory),
+    realpath(sdkTarballPath),
+  ]);
+  if (contains(target, canonicalSnapshot)) {
+    throw new Error(
+      `Output directory must not equal or contain the snapshot directory: ${dest}`,
+    );
+  }
+  if (contains(target, canonicalSdk)) {
+    throw new Error(
+      `Output directory must not contain the source SDK tarball: ${dest}`,
+    );
+  }
+  for (const input of inputs) {
+    const canonicalRoot = await realpath(input.root);
+    if (contains(target, canonicalRoot) || contains(canonicalRoot, target)) {
+      throw new Error(
+        `Output directory must not overlap ${input.suite} inputs: ${dest}`,
+      );
+    }
+  }
+  const reportsDir = path.join(canonicalSnapshot, "reports");
+  if (contains(target, reportsDir) || contains(reportsDir, target)) {
+    throw new Error(
+      `Output directory must not overlap snapshot reports: ${dest}`,
+    );
+  }
+  return { dest, target };
+}
+
+async function verifyIdenticalBundle(
+  stagedFiles: readonly (readonly [string, Buffer | string])[],
+  dest: string,
+  target: string,
+): Promise<void> {
+  const existing = (await readdir(dest)).toSorted();
+  const expected = stagedFiles.map(([name]) => name).toSorted();
+  if (
+    existing.length !== expected.length ||
+    expected.some((name, index) => existing[index] !== name)
+  ) {
+    throw new Error(
+      `Destination contains different files. Use a new or empty output directory: ${dest}`,
+    );
+  }
+  for (const [name, data] of stagedFiles) {
+    const current = path.join(dest, name);
+    const bytes = typeof data === "string" ? Buffer.from(data, "utf8") : data;
+    let identical = false;
+    try {
+      identical =
+        (await realpath(current)) === path.join(target, name) &&
+        (await lstat(current)).isFile() &&
+        (await readFile(current)).equals(bytes);
+    } catch (error) {
+      if (!hasCode(error, "ENOENT")) throw error;
+    }
+    if (!identical) {
+      throw new Error(
+        `Destination contains different files. Use a new or empty output directory: ${dest}`,
+      );
+    }
+  }
+}
+
+/** Atomically publish staged release files without ever deleting a non-empty destination. */
+async function publishBundle(
+  dest: string,
+  target: string,
+  stagedFiles: readonly (readonly [string, Buffer | string])[],
+): Promise<void> {
+  const parent = path.dirname(dest);
+  await mkdir(parent, { recursive: true });
+  const work = await mkdtemp(path.join(parent, ".pptxbench-bundle-"));
+  try {
+    await Promise.all(
+      stagedFiles.map(([name, data]) => writeFile(path.join(work, name), data)),
+    );
+    try {
+      await rmdir(dest);
+    } catch (error) {
+      if (!hasCode(error, "ENOENT", "ENOTEMPTY", "EEXIST")) throw error;
+    }
+    try {
+      await rename(work, dest);
+    } catch (error) {
+      if (!hasCode(error, "ENOTEMPTY", "EEXIST", "EPERM", "EACCES"))
+        throw error;
+      if (!(await lstat(dest)).isDirectory()) throw error;
+      await verifyIdenticalBundle(stagedFiles, dest, target);
+    }
+  } finally {
+    await rm(work, { recursive: true, force: true });
+  }
 }
 
 async function pack(): Promise<void> {
@@ -99,6 +243,12 @@ async function pack(): Promise<void> {
   const inputs = await resolveSuiteInputs(snapshot);
   const sdk = await readSdkTarball(pptxdk);
   await verifySdkMatchesInputs(sdk.version, inputs);
+  const { dest, target } = await assertSafeOutputDirectory(
+    output,
+    snapshot,
+    inputs,
+    path.resolve(pptxdk),
+  );
 
   const staging = await mkdtemp(path.join(tmpdir(), "pptxbench-pack-"));
   try {
@@ -156,41 +306,25 @@ async function pack(): Promise<void> {
       reportsRoot,
     });
 
-    // Stage all release files on the destination filesystem before swapping them into place.
-    const parent = path.dirname(output);
-    await mkdir(parent, { recursive: true });
-    const bundleStage = await mkdtemp(path.join(parent, ".pptxbench-bundle-"));
-    try {
-      const stagedFiles = [
-        [inputsArchiveName, inputsBuffer],
-        [reportsArchiveName, reportsBuffer],
-        [sdkTarballName, sdk.bytes],
-        [checksumsFileName, checksumsText],
-        [releaseNotesFileName, releaseNotes],
-      ] as const;
-      await Promise.all(
-        stagedFiles.map(([name, data]) =>
-          writeFile(path.join(bundleStage, name), data),
-        ),
-      );
-      await rm(output, { recursive: true, force: true });
-      await rename(bundleStage, output);
-    } catch (error) {
-      await rm(bundleStage, { recursive: true, force: true });
-      throw error;
-    }
+    await publishBundle(dest, target, [
+      [inputsArchiveName, inputsBuffer],
+      [reportsArchiveName, reportsBuffer],
+      [sdkTarballName, sdk.bytes],
+      [checksumsFileName, checksumsText],
+      [releaseNotesFileName, releaseNotes],
+    ]);
 
     process.stdout.write(
-      `Wrote ${path.join(output, inputsArchiveName)} (${countFiles(inputEntries)} files)\n`,
+      `Wrote ${path.join(dest, inputsArchiveName)} (${countFiles(inputEntries)} files)\n`,
     );
     process.stdout.write(
-      `Wrote ${path.join(output, reportsArchiveName)} (${countFiles(reportEntries)} files)\n`,
+      `Wrote ${path.join(dest, reportsArchiveName)} (${countFiles(reportEntries)} files)\n`,
     );
     process.stdout.write(
-      `Wrote ${path.join(output, sdkTarballName)} (${sdk.name}@${sdk.version})\n`,
+      `Wrote ${path.join(dest, sdkTarballName)} (${sdk.name}@${sdk.version})\n`,
     );
-    process.stdout.write(`Wrote ${path.join(output, checksumsFileName)}\n`);
-    process.stdout.write(`Wrote ${path.join(output, releaseNotesFileName)}\n`);
+    process.stdout.write(`Wrote ${path.join(dest, checksumsFileName)}\n`);
+    process.stdout.write(`Wrote ${path.join(dest, releaseNotesFileName)}\n`);
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
