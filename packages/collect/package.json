@@ -14,8 +14,8 @@
     }
   },
   "scripts": {
-    "format:check": "oxfmt --list-different --no-error-on-unmatched-pattern src scripts test *.json docker/*.json vendor/pptx.source.json",
-    "format:write": "oxfmt --write --no-error-on-unmatched-pattern src scripts test *.json docker/*.json vendor/pptx.source.json",
+    "format:check": "oxfmt --list-different --no-error-on-unmatched-pattern src scripts test *.json docker/*.json vendor/pptx.source.json vendor/ppt-master.source.json",
+    "format:write": "oxfmt --write --no-error-on-unmatched-pattern src scripts test *.json docker/*.json vendor/pptx.source.json vendor/ppt-master.source.json",
     "lint": "oxlint --quiet --format=unix src scripts test",
     "lint:fix": "oxlint --format=unix src scripts test --fix",
     "typecheck": "tsc -p tsconfig.node.json --noEmit --pretty false",
@@ -37,6 +37,7 @@
     "@pptxbench/roundtrip-fidelity": "workspace:*",
     "@pptxbench/tooling-config": "workspace:*",
     "@types/node": "catalog:node-24",
+    "@xmldom/xmldom": "0.9.12",
     "fflate": "0.8.3",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

@@ -1,12 +1,6 @@
 import { posix } from "node:path";
 
-import {
-  imageAlt,
-  labels,
-  seriesNames,
-  tableRows,
-  type ProjectPage,
-} from "./project.ts";
+import { labels, seriesNames, tableRows, type ProjectPage } from "./project.ts";
 
 type NativeSeries = {
   name: string;
@@ -17,7 +11,6 @@ export type SlideSummary = {
   text: string;
   tables: readonly (readonly (readonly string[])[])[];
   series: readonly NativeSeries[];
-  imageDescriptions: readonly string[];
 };
 
 function markdownRows(table: string): string[][] {
@@ -38,7 +31,6 @@ export function skillSummary(markdown: string): SlideSummary[] {
   return blocks.map((block) => {
     const tables: string[][][] = [];
     const series: NativeSeries[] = [];
-    const imageDescriptions: string[] = [];
     const text = block
       .split(/^### Notes:/mu, 1)[0]!
       .replaceAll(
@@ -60,11 +52,8 @@ export function skillSummary(markdown: string): SlideSummary[] {
         tables.push([head!, ...rows]);
         return "\n";
       })
-      .replaceAll(/^!\[([^\]\n]*)\]\([^\n]*\)$/gmu, (_, alt: string) => {
-        imageDescriptions.push(alt);
-        return "";
-      });
-    return { text, tables, series, imageDescriptions };
+      .replaceAll(/^!\[[^\]\n]*\]\([^\n]*\)$/gmu, "");
+    return { text, tables, series };
   });
 }
 
@@ -107,10 +96,9 @@ export async function sdkSummary(archive: Uint8Array): Promise<SlideSummary[]> {
     }>;
   };
   const { document } = await importPptx(archive);
-  const descriptions = await readImageDescriptions(archive);
   return children(document)
     .filter(({ kind }) => kind === "slide")
-    .map((slide, index) => {
+    .map((slide) => {
       const objects = slideObjects(slide);
       return {
         text: objects
@@ -137,7 +125,6 @@ export async function sdkSummary(archive: Uint8Array): Promise<SlideSummary[]> {
                 })),
             ),
           ),
-        imageDescriptions: descriptions[index]!,
       };
     });
 }
@@ -150,13 +137,23 @@ type XmlNode = {
 
 const presentation =
   "http://schemas.openxmlformats.org/presentationml/2006/main";
+const drawing = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const documentRelationships =
   "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const packageRelationships =
   "http://schemas.openxmlformats.org/package/2006/relationships";
 
-async function readImageDescriptions(archive: Uint8Array): Promise<string[][]> {
-  // Use the description on each picture in the written archive, in slide order.
+function first(node: XmlNode, namespace: string, name: string) {
+  return node.getElementsByTagNameNS(namespace, name)[0];
+}
+
+/** Verify that every page carries the expected picture as the neutral OOXML
+ * picture structure: one `<p:pic>`, a relationship to a non-empty media part,
+ * and a positive extent. Picture alternative text is optional and ignored. */
+export async function verifyImages(
+  archive: Uint8Array,
+  pages: readonly Pick<ProjectPage, "number" | "withImage">[],
+): Promise<void> {
   const zipEntry = "fflate";
   const xmlEntry = "@xmldom/xmldom";
   const [{ unzipSync }, { DOMParser }] = await Promise.all([
@@ -172,13 +169,13 @@ async function readImageDescriptions(archive: Uint8Array): Promise<string[][]> {
       };
     }>,
   ]);
-  const main = "ppt/presentation.xml";
-  const relationships = "ppt/_rels/presentation.xml.rels";
   const entries = unzipSync(archive, {
     filter: ({ name }) =>
-      name === main ||
-      name === relationships ||
-      /^ppt\/slides\/[^/]+\.xml$/u.test(name),
+      name === "ppt/presentation.xml" ||
+      name === "ppt/_rels/presentation.xml.rels" ||
+      /^ppt\/slides\/[^/]+\.xml$/u.test(name) ||
+      /^ppt\/slides\/_rels\/[^/]+\.rels$/u.test(name) ||
+      /^ppt\/media\/[^/]+$/u.test(name),
   });
   const parser = new DOMParser();
   function parse(part: string): XmlNode {
@@ -189,32 +186,85 @@ async function readImageDescriptions(archive: Uint8Array): Promise<string[][]> {
       "application/xml",
     );
   }
-  const ids = Array.from(
-    parse(main).getElementsByTagNameNS(presentation, "sldId"),
+  function relationships(part: string): Map<string, string> {
+    const result = new Map<string, string>();
+    if (!entries[part]) return result;
+    for (const item of Array.from(
+      parse(part).getElementsByTagNameNS(packageRelationships, "Relationship"),
+    )) {
+      const id = item.getAttribute("Id");
+      const target = item.getAttribute("Target");
+      if (id && target) result.set(id, target);
+    }
+    return result;
+  }
+
+  const slideIds = Array.from(
+    parse("ppt/presentation.xml").getElementsByTagNameNS(presentation, "sldId"),
   );
-  const targets = new Map(
-    Array.from(
-      parse(relationships).getElementsByTagNameNS(
-        packageRelationships,
-        "Relationship",
-      ),
-      (item) => [item.getAttribute("Id"), item.getAttribute("Target")],
-    ),
-  );
-  return ids.map((slideId, index) => {
-    const id = slideId.getAttributeNS(documentRelationships, "id");
-    const target = id && targets.get(id);
-    if (!target)
-      throw new Error(`Missing slide relationship for page ${index + 1}`);
-    const slide = parse(posix.resolve("/ppt", target).slice(1));
-    return Array.from(
-      slide.getElementsByTagNameNS(presentation, "pic"),
-      (picture) =>
-        picture
-          .getElementsByTagNameNS(presentation, "cNvPr")[0]
-          ?.getAttribute("descr") ?? "",
+  if (slideIds.length !== pages.length)
+    throw new Error(
+      `Expected ${pages.length} slides, found ${slideIds.length}`,
     );
-  });
+  const slideTargets = relationships("ppt/_rels/presentation.xml.rels");
+  for (const [index, page] of pages.entries()) {
+    const id = slideIds[index]!.getAttributeNS(documentRelationships, "id");
+    const target = id && slideTargets.get(id);
+    if (!target)
+      throw new Error(`Missing slide relationship for slide ${page.number}`);
+    const slidePart = posix.resolve("/ppt", target).slice(1);
+    const slide = parse(slidePart);
+    const pictures = Array.from(
+      slide.getElementsByTagNameNS(presentation, "pic"),
+    );
+    const expected = page.withImage ? 1 : 0;
+    if (pictures.length !== expected)
+      throw new Error(
+        `Slide ${page.number} has ${pictures.length} picture(s), expected ${expected}`,
+      );
+    if (pictures.length === 0) continue;
+    const slideRelationships = relationships(
+      posix.join(
+        posix.dirname(slidePart),
+        "_rels",
+        `${posix.basename(slidePart)}.rels`,
+      ),
+    );
+    for (const picture of pictures) {
+      const blip = first(picture, drawing, "blip");
+      const embed = blip?.getAttributeNS(documentRelationships, "embed");
+      if (!embed)
+        throw new Error(
+          `Slide ${page.number} picture has no media relationship`,
+        );
+      const mediaTarget = slideRelationships.get(embed);
+      if (!mediaTarget)
+        throw new Error(
+          `Slide ${page.number} picture relationship ${embed} is missing`,
+        );
+      const mediaPart = posix
+        .resolve("/", posix.dirname(slidePart), mediaTarget)
+        .slice(1);
+      if (!mediaPart.startsWith("ppt/media/"))
+        throw new Error(
+          `Slide ${page.number} picture relationship ${embed} does not reference media`,
+        );
+      const media = entries[mediaPart];
+      if (!media || media.length === 0)
+        throw new Error(
+          `Slide ${page.number} picture is missing media part ${mediaPart}`,
+        );
+      const spPr = first(picture, presentation, "spPr");
+      const xfrm = spPr && first(spPr, drawing, "xfrm");
+      const extent = xfrm && first(xfrm, drawing, "ext");
+      const cx = Number(extent?.getAttribute("cx"));
+      const cy = Number(extent?.getAttribute("cy"));
+      if (!(cx > 0 && cy > 0))
+        throw new Error(
+          `Slide ${page.number} picture extent is not positive (${cx} × ${cy})`,
+        );
+    }
+  }
 }
 
 export function verifySummary(
@@ -226,7 +276,7 @@ export function verifySummary(
       `Expected ${project.length} text summaries, found ${summaries.length}`,
     );
   for (const [index, page] of project.entries()) {
-    const { imageDescriptions, series, tables, text } = summaries[index]!;
+    const { series, tables, text } = summaries[index]!;
     const summary = text.replace(/\s+/gu, " ");
     for (const expected of [page.title, page.lead.trim(), page.detail]) {
       if (!summary.includes(expected))
@@ -251,13 +301,6 @@ export function verifySummary(
     if (JSON.stringify(expected) !== JSON.stringify(observed))
       throw new Error(
         `Unexpected native chart data on slide ${page.number}: ${JSON.stringify(observed)}`,
-      );
-    if (
-      JSON.stringify(imageDescriptions) !==
-      JSON.stringify(page.withImage ? [imageAlt] : [])
-    )
-      throw new Error(
-        `Unexpected image descriptions on slide ${page.number}: ${JSON.stringify(imageDescriptions)}`,
       );
   }
 }

@@ -35,5 +35,6 @@ COPY docker/fonts.conf ./
 COPY docker/fonts/ ./fonts/
 RUN fc-cache -f
 COPY vendor/pptx/ ./vendor/pptx/
+COPY vendor/ppt-master/ ./vendor/ppt-master/
 
 USER node

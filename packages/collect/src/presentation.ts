@@ -42,6 +42,11 @@ export type PresentationHosts = {
   pptxdk: RenderHost & {
     rebuild(source: Uint8Array): Promise<{ pptx: Uint8Array }>;
   };
+  /** Required for roundtrip collection; unused by render-consistency. */
+  pptMaster?: {
+    version: string;
+    rebuild(source: Uint8Array): Promise<{ pptx: Uint8Array }>;
+  };
 };
 
 export type PresentationBenchmark = "render-consistency" | "roundtrip-fidelity";
@@ -51,11 +56,17 @@ const names = {
   wps: "WPS Presentation",
   libreoffice: "LibreOffice Impress",
   pptxdk: "pptxdk",
+  "ppt-master": "PPT Master",
 };
 
 const windowsEngines = ["powerpoint", "wps"] as const;
 
-type Group = { name: string; version: string; note: string };
+type Group = {
+  name: string;
+  version: string;
+  note: string;
+  conversionFailure?: string;
+};
 type CaptureRequest = ExportSlidesRequest & { pages: readonly number[] };
 type WindowsVersion = Pick<
   PresentationCase["windowsVersions"],
@@ -134,12 +145,24 @@ async function resaveInWps(
   }
 }
 
+function conversionFailureSummary(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const lines = message
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const line = lines.at(-1) ?? "Unknown conversion failure";
+  return line.length > 500 ? `${line.slice(0, 497)}...` : line;
+}
+
 async function collectRoundtrip(
   staging: string,
   request: CaptureRequest,
-  { windows, libreoffice, pptxdk }: PresentationHosts,
+  { windows, libreoffice, pptxdk, pptMaster }: PresentationHosts,
   versions: WindowsVersion,
 ) {
+  if (!pptMaster)
+    throw new Error("Roundtrip collection requires a PPT Master host");
   const original = await windows.exportSlides("powerpoint", request);
   const referenceEngine: Group = {
     name: names.powerpoint,
@@ -151,6 +174,11 @@ async function collectRoundtrip(
       name: names.pptxdk,
       version: pptxdk.version,
       note: "Import PPTX, generate React TSX, and build PPTX with pptxdk",
+    },
+    "ppt-master": {
+      name: names["ppt-master"],
+      version: pptMaster.version,
+      note: "Export flat SVG and rebuild PPTX with native charts and tables",
     },
     libreoffice: {
       name: names.libreoffice,
@@ -176,6 +204,19 @@ async function collectRoundtrip(
 
   const built = await pptxdk.rebuild(request.pptx);
   await collectCandidate("pptxdk", built.pptx);
+  let pptMasterPptx: Uint8Array | undefined;
+  try {
+    const rebuilt = await pptMaster.rebuild(request.pptx);
+    if (!rebuilt.pptx.length)
+      throw new Error("PPT Master produced an empty presentation");
+    pptMasterPptx = rebuilt.pptx;
+  } catch (error) {
+    groups["ppt-master"] = {
+      ...groups["ppt-master"]!,
+      conversionFailure: conversionFailureSummary(error),
+    };
+  }
+  if (pptMasterPptx) await collectCandidate("ppt-master", pptMasterPptx);
   await collectCandidate("libreoffice", await libreoffice.saveAs(request.pptx));
   await collectCandidate("wps", await resaveInWps(windows, request.pptx));
   return { groups, referenceEngine };

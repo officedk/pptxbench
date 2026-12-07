@@ -275,6 +275,9 @@ importers:
       '@types/node':
         specifier: catalog:node-24
         version: 24.0.15
+      '@xmldom/xmldom':
+        specifier: 0.9.12
+        version: 0.9.12
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -1327,6 +1330,10 @@ packages:
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
+
+  '@xmldom/xmldom@0.9.12':
+    resolution: {integrity: sha512-5AXjrcMClTryPe9LgZrygpB1lj7s0S9E0+W+AHaVKAVyHanafK86iPSvG5xHVSp/jC+VH1UXu0TAEmY279xH7A==}
+    engines: {node: '>=14.6'}
 
   cac@7.1.1:
     resolution: {integrity: sha512-8zc+h51HxpodKsA7L4PpBNd+9qlrfuUcyUDE5a793BJfN4NZgwk7v9NmrY3ptZ+Sk0+ToigxSzkb47AsEgyizw==}
@@ -2418,6 +2425,8 @@ snapshots:
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
+
+  '@xmldom/xmldom@0.9.12': {}
 
   cac@7.1.1: {}
 

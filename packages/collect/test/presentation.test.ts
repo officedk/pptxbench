@@ -95,6 +95,12 @@ void test("collects tagged render captures from four hosts and scores the input 
         throw new Error("Unexpected rebuild");
       },
     },
+    pptMaster: {
+      version: "v6.10.1",
+      rebuild: () => {
+        throw new Error("Unexpected PPT Master rebuild");
+      },
+    },
   };
 
   await collectPresentation("render-consistency", collected, input, hosts);
@@ -170,7 +176,7 @@ function presentation(text: string): Uint8Array {
   });
 }
 
-void test("scores the three rebuilt documents using PowerPoint captures and independent OOXML inspection", async (t) => {
+void test("scores the rebuilt documents using PowerPoint captures and independent OOXML inspection", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "pptxbench-collect-roundtrip-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const collected = join(root, "input");
@@ -178,6 +184,7 @@ void test("scores the three rebuilt documents using PowerPoint captures and inde
   const source = presentation("Original");
   const candidates = {
     pptxdk: presentation("Original"),
+    "ppt-master": presentation("Original"),
     libreoffice: presentation("Resaved"),
     wps: presentation("Modified"),
   };
@@ -244,6 +251,13 @@ void test("scores the three rebuilt documents using PowerPoint captures and inde
         return Promise.resolve({ pptx: candidates.pptxdk });
       },
     },
+    pptMaster: {
+      version: "v6.10.1",
+      rebuild(pptx) {
+        assert.equal(pptx, source);
+        return Promise.resolve({ pptx: candidates["ppt-master"] });
+      },
+    },
   };
 
   await collectPresentation(
@@ -273,6 +287,7 @@ void test("scores the three rebuilt documents using PowerPoint captures and inde
     ),
     [
       ["pptxdk", 1],
+      ["ppt-master", 1],
       ["libreoffice", 0],
       ["wps", 0],
     ],
@@ -290,4 +305,119 @@ void test("scores the three rebuilt documents using PowerPoint captures and inde
   await assert.rejects(stat(join(collected, "collection.json")), {
     code: "ENOENT",
   });
+});
+
+void test("records a conversion failure without a candidate document and continues collection", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "pptxbench-collect-failure-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const collected = join(root, "input");
+  const output = join(root, "output");
+  const source = presentation("Original");
+  const candidates = {
+    pptxdk: presentation("Original"),
+    libreoffice: presentation("Resaved"),
+    wps: presentation("Modified"),
+  };
+  const failure =
+    "PPTX-to-SVG conversion failed: SvgNativeConversionError: nested clipped placeholder";
+  const rendered = new Set<Uint8Array>();
+  const hosts: PresentationHosts = {
+    windows: {
+      preflight(engine, requirements) {
+        return Promise.resolve({
+          engine,
+          ...requirements,
+          fonts: [font],
+          sessionId: 1,
+          signature: "Valid",
+          signer: engine,
+        });
+      },
+      exportSlides(engine, request) {
+        assert.equal(engine, "powerpoint");
+        rendered.add(request.pptx);
+        return Promise.resolve({
+          slides: [{ page: 1, png }],
+          exportDescription: "PowerPoint Slide.Export",
+        });
+      },
+      open(engine, { pptx }) {
+        assert.equal(engine, "wps");
+        assert.equal(pptx, source);
+        return Promise.resolve({ sessionId: "wps-copy", slideCount: 1 });
+      },
+      saveAs() {
+        return Promise.resolve(candidates.wps);
+      },
+      close() {
+        return Promise.resolve();
+      },
+    },
+    libreoffice: {
+      version: "7.4.7.2",
+      exportSlides: () => {
+        throw new Error("Unexpected LibreOffice rendering");
+      },
+      saveAs() {
+        return Promise.resolve(candidates.libreoffice);
+      },
+    },
+    pptxdk: {
+      version: "0.3.1",
+      exportSlides: () => {
+        throw new Error("Unexpected SDK rendering");
+      },
+      rebuild() {
+        return Promise.resolve({ pptx: candidates.pptxdk });
+      },
+    },
+    pptMaster: {
+      version: "v6.10.1",
+      rebuild() {
+        return Promise.reject(new Error(failure));
+      },
+    },
+  };
+
+  await collectPresentation(
+    "roundtrip-fidelity",
+    collected,
+    { ...input, pptx: source, pages: [1] },
+    hosts,
+  );
+
+  const manifest = JSON.parse(
+    await readFile(join(collected, "case.json"), "utf8"),
+  );
+  assert.equal(manifest.groups["ppt-master"].name, "PPT Master");
+  assert.equal(manifest.groups["ppt-master"].conversionFailure, failure);
+  assert.deepEqual(rendered, new Set([source, ...Object.values(candidates)]));
+  await assert.rejects(
+    stat(join(collected, "candidates", "ppt-master", "rebuilt.pptx")),
+    { code: "ENOENT" },
+  );
+
+  await compareRoundtrip(collected, output);
+  const report = JSON.parse(
+    await readFile(join(output, "report.json"), "utf8"),
+  );
+  const failed = report.groups.find(
+    ({ id }: { id: string }) => id === "ppt-master",
+  );
+  assert.equal(failed.conversionFailure, failure);
+  assert.equal(failed.archive, null);
+  assert.deepEqual(failed.comparison.coverage, { compared: 0, selected: 1 });
+  assert.deepEqual(
+    report.groups
+      .filter(({ id }: { id: string }) => id !== "ppt-master")
+      .map(
+        ({ comparison }: { comparison: { coverage: unknown } }) =>
+          comparison.coverage,
+      ),
+    [
+      { compared: 1, selected: 1 },
+      { compared: 1, selected: 1 },
+      { compared: 1, selected: 1 },
+    ],
+  );
 });

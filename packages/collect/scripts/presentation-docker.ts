@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 import { pageNumberSchema } from "@pptxbench/core";
+import type { ExportSlidesRequest } from "@pptxbench/engine-host";
 import { z } from "zod";
 
 import type { PresentationHosts } from "../src/index.ts";
@@ -22,6 +23,9 @@ const containerCase = "/tmp/pptxbench-case";
 const containerFonts = `${containerCase}/fonts`;
 const containerInput = "/tmp/pptxbench-source.pptx";
 const containerOutput = "/tmp/pptxbench-output";
+// The copied case directory is root-owned; PPT Master writes under /tmp directly.
+const pptMasterCase = "/tmp/pptxbench-ppt-master";
+const pptMasterScripts = "/opt/pptxbench/vendor/ppt-master/scripts";
 const fontconfig = `<?xml version="1.0"?>
 <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
 <fontconfig>
@@ -32,21 +36,44 @@ const fontconfig = `<?xml version="1.0"?>
 
 type Font = { fileName: string; bytes: Uint8Array };
 
-/** Use an isolated font set and the deployed engine-host CLI from the same
+function failureSummary(error: unknown): string {
+  const execution = error as Error & { stdout?: string; stderr?: string };
+  const lines = [execution.stderr, execution.stdout, execution.message]
+    .filter((value): value is string => Boolean(value))
+    .flatMap((value) => value.split(/\r?\n/u))
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const line = lines.at(-1) ?? "unknown error";
+  return line.length > 500 ? `${line.slice(0, 497)}...` : line;
+}
+
+/** Start one isolated collector container exposing the LibreOffice renderer,
+ * resave host, and the vendored PPT Master roundtrip converter. The container
+ * uses an isolated font set and the deployed engine-host CLI from the same
  * package build used outside Docker. Docker transfers files from the client. */
-export async function startLibreOffice(
+export async function startCollector(
   staging: string,
   image: string,
   engineHost: string,
   expectedVersion: string,
   fonts: readonly Font[],
-): Promise<PresentationHosts["libreoffice"] & { dispose(): Promise<void> }> {
+): Promise<{
+  libreoffice: PresentationHosts["libreoffice"];
+  pptMaster: NonNullable<PresentationHosts["pptMaster"]>;
+  dispose(): Promise<void>;
+}> {
   const linuxCase = join(staging, "linux-case");
   const fontDir = join(linuxCase, "fonts");
   await mkdir(fontDir, { recursive: true });
   await writeFile(join(linuxCase, "fonts.conf"), fontconfig);
   for (const { fileName, bytes } of fonts)
     await writeFile(join(fontDir, fileName), bytes, { flag: "wx" });
+  const source = JSON.parse(
+    await readFile(
+      new URL("../vendor/ppt-master.source.json", import.meta.url),
+      "utf8",
+    ),
+  ) as { version: string };
 
   const container = await docker([
     "create",
@@ -114,10 +141,19 @@ export async function startLibreOffice(
         ...args,
       );
 
-    return {
+    async function pptMasterScript(script: string, args: string[]) {
+      try {
+        return await run("python", `${pptMasterScripts}/${script}`, ...args);
+      } catch (error) {
+        throw new Error(
+          `PPT Master ${script} failed: ${failureSummary(error)}`,
+        );
+      }
+    }
+
+    const libreoffice = {
       version,
-      dispose,
-      async exportSlides({ pptx, width, height, pages }) {
+      async exportSlides({ pptx, width, height, pages }: ExportSlidesRequest) {
         await upload(pptx);
         const stdout = await invoke(
           "exportSlides",
@@ -140,7 +176,7 @@ export async function startLibreOffice(
         );
         return { slides, exportDescription: result.exportDescription };
       },
-      async saveAs(pptx) {
+      async saveAs(pptx: Uint8Array) {
         await upload(pptx);
         const containerRebuilt = `${containerOutput}.pptx`;
         await invoke("saveAs", "--output", containerRebuilt);
@@ -149,6 +185,52 @@ export async function startLibreOffice(
         return readFile(localOutput);
       },
     };
+
+    const pptMaster = {
+      version: source.version,
+      async rebuild(pptx: Uint8Array) {
+        const work = `${pptMasterCase}/work`;
+        const localSource = join(staging, "ppt-master-source.pptx");
+        const localRebuilt = join(staging, "ppt-master-rebuilt.pptx");
+        await writeFile(localSource, pptx);
+        await run("rm", "-rf", work);
+        await run("mkdir", "-p", work);
+        await docker(["cp", localSource, `${container}:${work}/source.pptx`]);
+        await pptMasterScript("pptx_to_svg.py", [
+          `${work}/source.pptx`,
+          "-o",
+          `${work}/project`,
+        ]);
+        const copies = (
+          await run("find", `${work}/project`, "-type", "f", "-name", "*.pptx")
+        ).trim();
+        if (copies)
+          throw new Error(
+            `PPT Master retained source copies: ${copies.split("\n").slice(0, 3).join(", ")}`,
+          );
+        await pptMasterScript("svg_to_pptx.py", [
+          `${work}/project`,
+          "-s",
+          "svg-flat",
+          "--native-charts-and-tables",
+          "-o",
+          `${work}/rebuilt.pptx`,
+        ]);
+        const written = await run("test", "-s", `${work}/rebuilt.pptx`).then(
+          () => true,
+          () => false,
+        );
+        if (!written)
+          throw new Error("PPT Master did not write a rebuilt presentation");
+        await docker(["cp", `${container}:${work}/rebuilt.pptx`, localRebuilt]);
+        const rebuilt = await readFile(localRebuilt);
+        if (!rebuilt.length)
+          throw new Error("PPT Master produced an empty presentation");
+        return { pptx: rebuilt };
+      },
+    };
+
+    return { libreoffice, pptMaster, dispose };
   } catch (error) {
     await dispose();
     throw error;

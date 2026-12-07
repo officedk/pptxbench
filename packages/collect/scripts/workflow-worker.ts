@@ -11,13 +11,24 @@ import {
   type WorkflowSample,
 } from "../src/workflow.ts";
 import { generateAnthropic } from "./anthropic.ts";
-import { sdkSummary, skillSummary, verifySummary } from "./inspection.ts";
+import {
+  skillSummary,
+  sdkSummary,
+  verifyImages,
+  verifySummary,
+} from "./inspection.ts";
+import { createPhaseTimer } from "./phases.ts";
+import { writePptMasterProject } from "./ppt-master.ts";
 import { verifyPreviews } from "./previews.ts";
 import { openProject } from "./project.ts";
 import { makeSdkDeck } from "./sdk-deck.ts";
 
 const exec = promisify(execFile);
 const upstream = new URL("../../vendor/pptx/scripts/", import.meta.url);
+const pptMasterUpstream = new URL(
+  "../../vendor/ppt-master/scripts/",
+  import.meta.url,
+);
 const deckSource = fileURLToPath(new URL("deck-source.ts", import.meta.url));
 
 export type Round = {
@@ -56,7 +67,46 @@ function python(file: string, args: string[]): Promise<string> {
   return command("python", [fileURLToPath(new URL(file, upstream)), ...args]);
 }
 
-async function workflow({
+function pptMasterPython(file: string, args: string[]): Promise<string> {
+  return command("python", [
+    fileURLToPath(new URL(file, pptMasterUpstream)),
+    ...args,
+  ]);
+}
+
+/** Rasterize the written deck with headless LibreOffice and pdftoppm. */
+async function renderLibreOffice(
+  pptx: string,
+  output: string,
+  pages?: readonly number[],
+) {
+  await python("office/soffice.py", [
+    "--headless",
+    "--convert-to",
+    "pdf",
+    "--outdir",
+    output,
+    pptx,
+  ]);
+  const range = pages ? ["-f", String(pages[0]), "-l", String(pages[0])] : [];
+  await command("pdftoppm", [
+    "-png",
+    "-r",
+    String(workflowDpi),
+    // LibreOffice can round the PDF MediaBox a fraction of a point up.
+    // Bound the raster to the deck's true 150 DPI dimensions without resampling.
+    "-W",
+    String(workflowSize.width),
+    "-H",
+    String(workflowSize.height),
+    ...range,
+    join(output, "deck.pdf"),
+    join(output, "page"),
+  ]);
+}
+
+/** Run one workflow round in a fresh worker process and report phase timings. */
+export async function runWorkflowRound({
   project,
   output,
   run,
@@ -64,16 +114,7 @@ async function workflow({
   const pptx = join(output, "deck.pptx");
   const env = { ...process.env, PPTXBENCH_PROJECT: project };
   // The SDK and CLI perform contract validation while generating the deck.
-  const phases = { generate: 0, validate: 0, render: 0, inspect: 0 };
-  async function time<T>(
-    phase: keyof typeof phases,
-    operation: () => Promise<T>,
-  ): Promise<T> {
-    const start = process.hrtime.bigint();
-    const result = await operation();
-    phases[phase] = Number(process.hrtime.bigint() - start);
-    return result;
-  }
+  const { phases, time } = createPhaseTimer();
   const sdkEntry = "@officedk/pptxdk";
   const sdkNodeEntry = "@officedk/pptxdk/node";
   const pages =
@@ -81,33 +122,33 @@ async function workflow({
   if (run.group === "anthropic-pptx-skill") {
     await time("generate", () => generateAnthropic(pptx, openProject(project)));
     await time("validate", () => python("office/validate.py", [pptx]));
-    await time("render", async () => {
-      await python("office/soffice.py", [
-        "--headless",
-        "--convert-to",
-        "pdf",
-        "--outdir",
-        output,
+    await time("render", () => renderLibreOffice(pptx, output, pages));
+  } else if (run.group === "ppt-master") {
+    const projectDirectory = await time("generate", () =>
+      writePptMasterProject(output, openProject(project)),
+    );
+    await time("validate", () =>
+      pptMasterPython("svg_quality_checker.py", [
+        projectDirectory,
+        "--quick-generate",
+        "--canonical-authoring",
+        "--stage",
+        "final",
+        "--json",
+      ]),
+    );
+    await time("generate", () =>
+      pptMasterPython("svg_to_pptx.py", [
+        projectDirectory,
+        "--quick-generate",
+        "--no-notes",
+        "--native-charts-and-tables",
+        "-o",
         pptx,
-      ]);
-      const range = pages
-        ? ["-f", String(pages[0]), "-l", String(pages[0])]
-        : [];
-      await command("pdftoppm", [
-        "-png",
-        "-r",
-        String(workflowDpi),
-        // LibreOffice can round the PDF MediaBox a fraction of a point up.
-        // Bound the raster to the deck's true 150 DPI dimensions without resampling.
-        "-W",
-        String(workflowSize.width),
-        "-H",
-        String(workflowSize.height),
-        ...range,
-        join(output, "deck.pdf"),
-        join(output, "page"),
-      ]);
-    });
+      ]),
+    );
+    await time("validate", () => python("office/validate.py", [pptx]));
+    await time("render", () => renderLibreOffice(pptx, output, pages));
   } else if (run.group === "pptxdk-cli") {
     await time("generate", () =>
       command("pptxdk", ["build", deckSource, "--out", pptx], env),
@@ -173,18 +214,20 @@ async function workflow({
     return { phases, inspectedPages };
   }
   await time("inspect", async () => {
+    const archive = await readFile(pptx);
     const summaries =
-      run.group === "anthropic-pptx-skill"
+      run.group === "anthropic-pptx-skill" || run.group === "ppt-master"
         ? skillSummary(await python("slide_text.py", [pptx]))
-        : await sdkSummary(await readFile(pptx));
+        : await sdkSummary(archive);
     const slides = openProject(project);
     verifySummary(slides, summaries);
+    await verifyImages(archive, slides);
   });
   return { phases };
 }
 
 process.on("message", (input: Round) => {
-  void workflow(input)
+  void runWorkflowRound(input)
     .catch((error: unknown): RoundResult => ({
       error:
         error instanceof Error ? (error.stack ?? error.message) : String(error),

@@ -84,6 +84,7 @@ async function run(): Promise<void> {
       "scripts",
       "assets",
       "vendor/pptx.source.json",
+      "vendor/ppt-master.source.json",
     ]) {
       await cp(join(packageDirectory, file), join(sourceDirectory, file), {
         recursive: true,

@@ -23,6 +23,7 @@ const environment = {
 
 const versions = {
   "anthropic-pptx-skill": "e4bb5d96",
+  "ppt-master": "v6.10.1",
   "pptxdk-cli": "0.3.1",
   "pptxdk-sdk": "0.3.1",
 };
@@ -72,7 +73,10 @@ async function sampleWorkflow(run: WorkflowRun, markdown: string) {
     totalNs: 100_000_000,
     phases: {
       generate: 30_000_000,
-      validate: group === "anthropic-pptx-skill" ? 10_000_000 : 0,
+      validate:
+        group === "anthropic-pptx-skill" || group === "ppt-master"
+          ? 10_000_000
+          : 0,
       render: 30_000_000,
       inspect: 10_000_000,
     },
@@ -237,6 +241,7 @@ void test("collects all workload sizes and startup modes into a scoreable input 
     ]),
     [
       ["anthropic-pptx-skill", "cold", 3],
+      ["ppt-master", "cold", 3],
       ["pptxdk-cli", "cold", 3],
       ["pptxdk-sdk", "cold", 3],
       ["pptxdk-sdk", "warm", 3],
@@ -246,7 +251,7 @@ void test("collects all workload sizes and startup modes into a scoreable input 
     for (const { results } of Object.values(workloads)) {
       assert.deepEqual(
         results.map(({ phases }) => phases.validate.p50),
-        [10_000_000, 0, 0, 0],
+        [10_000_000, 10_000_000, 0, 0, 0],
       );
     }
   }

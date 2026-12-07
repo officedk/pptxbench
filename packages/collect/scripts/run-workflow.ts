@@ -21,6 +21,15 @@ async function run(output: string): Promise<void> {
   ) as {
     commit: string;
   };
+  const pptMaster = JSON.parse(
+    await readFile(
+      join(runtime, "collect/vendor/ppt-master.source.json"),
+      "utf8",
+    ),
+  ) as {
+    commit: string;
+    version: string;
+  };
   const resolved = JSON.parse(
     await readFile(join(runtime, "package-lock.json"), "utf8"),
   ) as {
@@ -54,9 +63,12 @@ async function run(output: string): Promise<void> {
   if (!operatingSystem)
     throw new Error("Could not identify the Debian distribution");
 
+  await stdout("python", ["vendor/ppt-master/scripts/attribution_guard.py"]);
+
   const sdkVersion = version("@officedk/pptxdk");
   const toolVersions = {
     "anthropic-pptx-skill": skill.commit,
+    "ppt-master": pptMaster.version,
     pptxgenjs: version("pptxgenjs"),
     pptxdk: sdkVersion,
     "python-pptx": await stdout("python", [
@@ -89,6 +101,7 @@ async function run(output: string): Promise<void> {
     },
     versions: {
       "anthropic-pptx-skill": skill.commit,
+      "ppt-master": pptMaster.version,
       "pptxdk-cli": sdkVersion,
       "pptxdk-sdk": sdkVersion,
     },

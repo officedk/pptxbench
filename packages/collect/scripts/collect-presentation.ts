@@ -9,7 +9,7 @@ import { z } from "zod";
 
 import { collectPresentation } from "../src/index.ts";
 import { resolveArtifact } from "./local-artifact.ts";
-import { startLibreOffice } from "./presentation-docker.ts";
+import { startCollector } from "./presentation-docker.ts";
 import { prepareSdk } from "./presentation-sdk.ts";
 
 const text = z.string().min(1);
@@ -92,7 +92,7 @@ async function run() {
     const sdkWork = join(staging, "sdk");
     const linuxWork = join(staging, "linux");
     const sdk = await prepareSdk(sdkWork, artifact, plan.embedFonts);
-    const libreoffice = await startLibreOffice(
+    const collector = await startCollector(
       linuxWork,
       image,
       resolve(hostDir),
@@ -112,10 +112,15 @@ async function run() {
           fonts,
           licenses: Object.fromEntries(licenses),
         },
-        { windows, libreoffice, pptxdk: sdk },
+        {
+          windows,
+          libreoffice: collector.libreoffice,
+          pptxdk: sdk,
+          pptMaster: collector.pptMaster,
+        },
       );
     } finally {
-      await libreoffice.dispose();
+      await collector.dispose();
     }
     console.log(`Collected ${benchmark} input: ${resolve(output)}`);
   } finally {

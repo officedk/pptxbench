@@ -21,6 +21,7 @@ const groups = {
     name: "Anthropic PPTX Skill",
     modes: { cold },
   },
+  "ppt-master": { name: "PPT Master", modes: { cold } },
   "pptxdk-cli": { name: "pptxdk CLI", modes: { cold } },
   "pptxdk-sdk": {
     name: "pptxdk SDK",
@@ -74,6 +75,10 @@ export async function collectWorkflow(
       "anthropic-pptx-skill": {
         ...groups["anthropic-pptx-skill"],
         version: versions["anthropic-pptx-skill"],
+      },
+      "ppt-master": {
+        ...groups["ppt-master"],
+        version: versions["ppt-master"],
       },
       "pptxdk-cli": {
         ...groups["pptxdk-cli"],
