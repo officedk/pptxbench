@@ -1,4 +1,4 @@
-import { gzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 const block = 512;
 
@@ -63,4 +63,87 @@ export function createArchive(entries: readonly ArchiveEntry[]): Buffer {
   }
   chunks.push(Buffer.alloc(block * 2));
   return gzipSync(Buffer.concat(chunks), { level: 9 });
+}
+
+function readTarString(buffer: Buffer, start: number, length: number): string {
+  const slice = buffer.subarray(start, start + length);
+  const zero = slice.indexOf(0);
+  return slice.subarray(0, zero < 0 ? slice.length : zero).toString("utf8");
+}
+
+function readTarOctal(buffer: Buffer, start: number, length: number): number {
+  const raw = readTarString(buffer, start, length).trim();
+  if (raw === "") return 0;
+  const parsed = Number.parseInt(raw, 8);
+  if (!Number.isFinite(parsed) || parsed < 0)
+    throw new Error(`Invalid tar octal field: ${raw}`);
+  return parsed;
+}
+
+function normalizeTarPath(entryPath: string): string {
+  return entryPath.replace(/^\.\/+/u, "").replace(/\/+$/u, "");
+}
+
+function parsePaxPath(data: Buffer): string | undefined {
+  let offset = 0;
+  const text = data.toString("utf8");
+  while (offset < text.length) {
+    const space = text.indexOf(" ", offset);
+    if (space < 0) break;
+    const recordLength = Number.parseInt(text.slice(offset, space), 10);
+    if (!Number.isFinite(recordLength) || recordLength <= 0) break;
+    const record = text.slice(space + 1, offset + recordLength);
+    if (record.startsWith("path="))
+      return record.slice("path=".length).replace(/\n$/u, "");
+    offset += recordLength;
+  }
+  return undefined;
+}
+
+/** Extract one regular file by normalized relative path from a gzipped tar archive. */
+export function extractTarEntry(
+  archive: Buffer,
+  targetPath: string,
+): Buffer | undefined {
+  const raw = gunzipSync(archive);
+  const wanted = normalizeTarPath(targetPath);
+  let offset = 0;
+  let nextPath: string | undefined;
+
+  while (offset + block <= raw.length) {
+    const chunk = raw.subarray(offset, offset + block);
+    if (chunk.every((byte) => byte === 0)) break;
+    offset += block;
+
+    const size = readTarOctal(chunk, 124, 12);
+    const typeFlag = String.fromCharCode(chunk[156] ?? 0);
+    const name = readTarString(chunk, 0, 100);
+    const prefix = readTarString(chunk, 345, 155);
+    const dataEnd = offset + size;
+    if (dataEnd > raw.length)
+      throw new Error("Truncated tar archive entry data.");
+    const content = raw.subarray(offset, dataEnd);
+    offset += Math.ceil(size / block) * block;
+
+    if (typeFlag === "L") {
+      nextPath = content.toString("utf8").replace(/\0+$/u, "");
+      continue;
+    }
+    if (typeFlag === "x") {
+      nextPath = parsePaxPath(content) ?? nextPath;
+      continue;
+    }
+
+    const fullPath =
+      nextPath ?? (prefix.length > 0 ? `${prefix}/${name}` : name);
+    nextPath = undefined;
+
+    if (
+      (typeFlag === "0" || typeFlag === "\0") &&
+      normalizeTarPath(fullPath) === wanted
+    ) {
+      return Buffer.from(content);
+    }
+  }
+  return undefined;
 }

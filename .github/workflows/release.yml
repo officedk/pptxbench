@@ -1,30 +1,43 @@
-name: Publish npm packages
+name: Verify snapshot release
 
 on:
+  release:
+    types: [published, prereleased]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Snapshot release tag to verify (for example snapshot-20261207)
+        required: true
+        type: string
 
 permissions: {}
 
 concurrency:
-  group: npm-publication-${{ github.repository }}
+  group: verify-snapshot-release-${{ inputs.tag || github.event.release.tag_name }}
   cancel-in-progress: false
-  queue: max
 
 jobs:
-  pack:
-    name: Check and pack
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+  verify:
+    name: Verify snapshot reproducibility
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
     permissions:
       contents: read
-    outputs:
-      pack-dir-artifact-id: ${{ steps.pack.outputs.pack-dir-artifact-id }}
+    env:
+      SNAPSHOT_TAG: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate snapshot tag format
+        run: |
+          if [[ ! "$SNAPSHOT_TAG" =~ ^snapshot-[0-9]{8}(-[1-9][0-9]*)?$ ]]; then
+            echo "Invalid snapshot release tag: $SNAPSHOT_TAG" >&2
+            exit 1
+          fi
+      - name: Check out release tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: refs/tags/${{ inputs.tag || github.event.release.tag_name }}
           persist-credentials: false
+          fetch-depth: 1
       - name: Set up pnpm and Node.js
         uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
@@ -33,40 +46,27 @@ jobs:
           cache: true
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Check source
-        run: pnpm run check && pnpm run check:heavy
-      - name: Build packages in dependency order
-        run: pnpm exec turbo run build
-      - name: Pack unpublished versions
-        id: pack
-        uses: changesets/action/pack@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
-
-  publish:
-    name: Publish npm packages and GitHub Release
-    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
-    needs: pack
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    environment: npm
-    permissions:
-      contents: write
-      id-token: write
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up pnpm and Node.js
-        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          node-version-file: false
-          install: false
-          cache: false
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Publish packed versions
-        uses: changesets/action/publish@ae32849d5ba541f9ae29e40e22a623bc13562f51 # v2.1.2
+      - name: Download release assets
         env:
-          PNPM_CONFIG_PUBLISH_WAIT_TIMEOUT: "1200000"
-        with:
-          pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/snapshot-verify"
+          gh release download "$SNAPSHOT_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --dir "$RUNNER_TEMP/snapshot-verify" \
+            --pattern pptxbench-inputs.tar.gz \
+            --pattern pptxbench-reports.tar.gz \
+            --pattern pptxdk.tgz \
+            --pattern SHA256SUMS
+      - name: Verify checksums and offline replay
+        run: |
+          verify_dir="$RUNNER_TEMP/snapshot-verify"
+          replay_dir="$RUNNER_TEMP/snapshot-replay"
+          for asset in pptxbench-inputs.tar.gz pptxbench-reports.tar.gz pptxdk.tgz SHA256SUMS; do
+            test -f "$verify_dir/$asset"
+          done
+          printf '%s\n' pptxbench-inputs.tar.gz pptxbench-reports.tar.gz pptxdk.tgz | diff -u - <(awk '{print $2}' "$verify_dir/SHA256SUMS")
+          (cd "$verify_dir" && sha256sum -c SHA256SUMS)
+          tar -xzf "$verify_dir/pptxbench-inputs.tar.gz" -C "$verify_dir"
+          tar -xzf "$verify_dir/pptxbench-reports.tar.gz" -C "$verify_dir"
+          pnpm replay "$verify_dir" "$replay_dir" --pptxdk "$verify_dir/pptxdk.tgz" --check

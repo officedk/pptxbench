@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -203,6 +203,83 @@ void test("rejects incomplete plans and damaged samples before publishing a repo
   await assert.rejects(
     compare(input, output),
     /baseline.*declared group and mode/u,
+  );
+  await assert.rejects(stat(output), { code: "ENOENT" });
+});
+
+void test("publishes offline charts and tables, permits byte-identical reruns, and protects occupied destinations", async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), "pptxbench-workflow-output-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const input = path.join(root, "input");
+  const output = path.join(root, "output");
+  await writeInput(input, workflow());
+  await writeFile(path.join(input, "collection-notes.txt"), "Collection notes");
+
+  const { inputSha256 } = await compare(input, output);
+  const reportPath = path.join(output, "report.json");
+  const json = await readFile(reportPath, "utf8");
+  assert.match(inputSha256, /^[a-f0-9]{64}$/u);
+
+  const readme = await readFile(path.join(output, "README.md"), "utf8");
+  assert.match(
+    readme,
+    /Create and QA[\s\S]*Data report[\s\S]*Revise one slide/u,
+  );
+  assert.match(readme, /P50 \(ms\)[\s\S]*P95 \(ms\)[\s\S]*MAD \(ms\)/u);
+  assert.match(readme, /generate[\s\S]*validate[\s\S]*render[\s\S]*inspect/u);
+  assert.match(readme, /20\.0%/u);
+  assert.ok(readme.includes(inputSha256));
+  const chartLinks = [
+    ...readme.matchAll(/!\[[^\]]+\]\((charts\/[a-z0-9-]+\.svg)\)/gu),
+  ];
+  assert.equal(chartLinks.length, 4);
+  for (const [, name] of chartLinks) {
+    const svg = await readFile(path.join(output, name!), "utf8");
+    assert.match(svg, /<svg\b[^>]*viewBox="0 0 [1-9]\d* [1-9]\d*"/u);
+    assert.match(svg, /Latency \(ms\).*Peak RSS \(MiB\)/su);
+    assert.match(svg, /Anthropic &amp; PPTX.*PPTXDK &lt;SDK&gt;/su);
+    assert.ok([...svg.matchAll(/<rect\b/gu)].length >= 12);
+  }
+
+  await writeFile(path.join(output, "reader-notes.txt"), "Reader notes");
+  await compare(input, output);
+  assert.equal(await readFile(reportPath, "utf8"), json);
+  assert.equal(
+    await readFile(path.join(output, "reader-notes.txt"), "utf8"),
+    "Reader notes",
+  );
+
+  await writeFile(
+    path.join(input, "collection-notes.txt"),
+    "Updated collection notes",
+  );
+  await assert.rejects(
+    compare(input, output),
+    /Destination contains different files/u,
+  );
+  assert.equal(await readFile(reportPath, "utf8"), json);
+
+  const updatedOutput = path.join(root, "updated");
+  const updatedReport = await compare(input, updatedOutput);
+  assert.notEqual(updatedReport.inputSha256, inputSha256);
+});
+
+void test("rejects negative timing samples and leaves no partial output", async (t) => {
+  const root = await mkdtemp(
+    path.join(tmpdir(), "pptxbench-workflow-invalid-timing-"),
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const input = path.join(root, "input");
+  const output = path.join(root, "output");
+  const manifest = workflow();
+  manifest.tracks["revise-single-slide"]!.workloads.long!.groups[
+    "pptxdk-sdk"
+  ]!.warm![1]!.totalNs = -1;
+  await writeInput(input, manifest);
+
+  await assert.rejects(
+    compare(input, output),
+    /case\.json[\s\S]*revise-single-slide.*pptxdk-sdk.*warm.*totalNs/u,
   );
   await assert.rejects(stat(output), { code: "ENOENT" });
 });

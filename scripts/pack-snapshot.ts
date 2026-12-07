@@ -1,19 +1,32 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { parseArgs } from "node:util";
 
 import {
-  isDirectory,
+  checksumsFileName,
+  formatChecksums,
+  inputsArchiveName,
+  isValidCommitSha,
+  isValidSnapshotTag,
+  releaseNotesFileName,
+  reportsArchiveName,
+  sdkTarballName,
+} from "./release-bundle.ts";
+import { renderReleaseNotes } from "./release-notes.ts";
+import {
   readEntries,
+  readSdkTarball,
   resolveSuiteInputs,
-  scoreSuite,
-  verifyAgainstReference,
+  scoreSuites,
+  sha256Hex,
+  verifyDeterministicReplay,
+  verifySdkMatchesInputs,
 } from "./snapshot.ts";
 import { createArchive, type ArchiveEntry } from "./tar.ts";
 
-const usage = "Usage: pnpm snapshot:pack <snapshot-dir> [output-dir]\n";
-const inputsArchive = "pptxbench-inputs.tar.gz";
-const reportsArchive = "pptxbench-reports.tar.gz";
+const usage =
+  "Usage: pnpm snapshot:pack <snapshot-dir> --pptxdk <tarball.tgz> --tag <snapshot-YYYYMMDD[-N]> [--pptxdk-commit <sha>] [--out-dir <dir>]\n";
 
 /** List a directory tree in a stable order for a reproducible archive. */
 async function collectEntries(
@@ -31,66 +44,139 @@ function countFiles(entries: readonly ArchiveEntry[]): number {
 }
 
 async function pack(): Promise<void> {
-  const args = process.argv.slice(2);
-  const positional = args.filter((argument) => !argument.startsWith("-"));
-  if (args.includes("--help")) {
+  let parsed;
+  try {
+    parsed = parseArgs({
+      allowPositionals: true,
+      options: {
+        pptxdk: { type: "string" },
+        tag: { type: "string" },
+        "pptxdk-commit": { type: "string" },
+        "out-dir": { type: "string" },
+        help: { type: "boolean", default: false },
+      },
+    });
+  } catch (error) {
+    process.stderr.write(
+      `${error instanceof Error ? error.message : String(error)}\n${usage}`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+
+  const { values, positionals } = parsed;
+  if (values.help) {
     process.stdout.write(usage);
     return;
   }
-  if (
-    args.some((argument) => argument.startsWith("-")) ||
-    positional.length < 1 ||
-    positional.length > 2
-  ) {
+  const tag = values.tag;
+  const pptxdk = values.pptxdk;
+  const commit = values["pptxdk-commit"];
+  if (positionals.length !== 1 || !tag || !pptxdk) {
     process.stderr.write(usage);
     process.exitCode = 2;
     return;
   }
-  const snapshot = path.resolve(positional[0]!);
-  const output = path.resolve(positional[1] ?? snapshot);
+  if (!isValidSnapshotTag(tag)) {
+    process.stderr.write(
+      `Invalid snapshot tag "${tag}"; expected snapshot-YYYYMMDD or snapshot-YYYYMMDD-<N>.\n`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+  if (commit !== undefined && !isValidCommitSha(commit)) {
+    process.stderr.write(
+      `Invalid --pptxdk-commit "${commit}"; expected a 7-40 character hex SHA.\n`,
+    );
+    process.exitCode = 2;
+    return;
+  }
+
+  const snapshot = path.resolve(positionals[0]!);
+  const output = path.resolve(
+    values["out-dir"] ?? path.join(snapshot, "release"),
+  );
   const inputs = await resolveSuiteInputs(snapshot);
+  const sdk = await readSdkTarball(pptxdk);
+  await verifySdkMatchesInputs(sdk.version, inputs);
 
   const staging = await mkdtemp(path.join(tmpdir(), "pptxbench-pack-"));
   try {
-    // Scoring the snapshot validates its input packages and produces the
-    // offline output packages that the reports archive carries.
-    for (const input of inputs)
-      await scoreSuite(input, path.join(staging, input.suite));
-
-    const reports: { suite: string; directory: string }[] = [];
-    for (const input of inputs) {
-      const reference = path.join(snapshot, "reports", input.suite);
-      const computed = path.join(staging, input.suite);
-      if (await isDirectory(reference)) {
-        await verifyAgainstReference(input.suite, reference, computed);
-        reports.push({ suite: input.suite, directory: reference });
-      } else {
-        reports.push({ suite: input.suite, directory: computed });
-      }
-    }
+    const reportsRoot = path.join(staging, "reports");
+    await scoreSuites(inputs, reportsRoot);
+    await verifyDeterministicReplay(inputs, snapshot, reportsRoot);
 
     const inputEntries: ArchiveEntry[] = [];
-    for (const input of inputs)
+    for (const input of inputs) {
       inputEntries.push(
         ...(await collectEntries(input.root, input.suite + "/cases")),
       );
+    }
     const reportEntries: ArchiveEntry[] = [];
-    for (const report of reports)
+    for (const input of inputs) {
       reportEntries.push(
-        ...(await collectEntries(report.directory, "reports/" + report.suite)),
+        ...(await collectEntries(
+          path.join(reportsRoot, input.suite),
+          "reports/" + input.suite,
+        )),
       );
+    }
 
+    const inputsBuffer = createArchive(inputEntries);
+    const reportsBuffer = createArchive(reportEntries);
+    const artifacts = [
+      {
+        fileName: inputsArchiveName,
+        bytes: inputsBuffer.length,
+        sha256: sha256Hex(inputsBuffer),
+      },
+      {
+        fileName: reportsArchiveName,
+        bytes: reportsBuffer.length,
+        sha256: sha256Hex(reportsBuffer),
+      },
+      {
+        fileName: sdkTarballName,
+        bytes: sdk.bytes.length,
+        sha256: sdk.sha256,
+      },
+    ] as const;
+
+    const checksumsText = formatChecksums(artifacts);
+    const releaseNotes = await renderReleaseNotes({
+      tag,
+      sdk: {
+        name: sdk.name,
+        version: sdk.version,
+        sha256: sdk.sha256,
+        ...(commit === undefined ? {} : { commit }),
+      },
+      artifacts,
+      inputs,
+      reportsRoot,
+    });
+
+    // Write output files only after scoring, determinism verification, and archive assembly succeed.
     await mkdir(output, { recursive: true });
-    const inputsPath = path.join(output, inputsArchive);
-    const reportsPath = path.join(output, reportsArchive);
-    await writeFile(inputsPath, createArchive(inputEntries));
-    await writeFile(reportsPath, createArchive(reportEntries));
+    await Promise.all([
+      writeFile(path.join(output, inputsArchiveName), inputsBuffer),
+      writeFile(path.join(output, reportsArchiveName), reportsBuffer),
+      writeFile(path.join(output, sdkTarballName), sdk.bytes),
+      writeFile(path.join(output, checksumsFileName), checksumsText),
+      writeFile(path.join(output, releaseNotesFileName), releaseNotes),
+    ]);
+
     process.stdout.write(
-      `Wrote ${inputsPath} (${countFiles(inputEntries)} files)\n`,
+      `Wrote ${path.join(output, inputsArchiveName)} (${countFiles(inputEntries)} files)\n`,
     );
     process.stdout.write(
-      `Wrote ${reportsPath} (${countFiles(reportEntries)} files)\n`,
+      `Wrote ${path.join(output, reportsArchiveName)} (${countFiles(reportEntries)} files)\n`,
     );
+    process.stdout.write(
+      `Wrote ${path.join(output, sdkTarballName)} (${sdk.name}@${sdk.version})\n`,
+    );
+    process.stdout.write(`Wrote ${path.join(output, checksumsFileName)}\n`);
+    process.stdout.write(`Wrote ${path.join(output, releaseNotesFileName)}\n`);
   } finally {
     await rm(staging, { recursive: true, force: true });
   }

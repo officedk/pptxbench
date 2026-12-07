@@ -63,7 +63,11 @@
     },
     "//#snapshot:pack": {
       "cache": false,
-      "tags": ["work:on-demand"]
+      "tags": ["work:release"]
+    },
+    "//#snapshot:release": {
+      "cache": false,
+      "tags": ["work:release"]
     },
     "//#test:snapshot": {
       "dependsOn": ["^typecheck"],
@@ -74,14 +78,6 @@
       ],
       "outputs": [],
       "tags": ["quality:heavy"]
-    },
-    "//#publication:pack": {
-      "tags": ["work:release"],
-      "cache": false
-    },
-    "//#publication:publish": {
-      "tags": ["work:release"],
-      "cache": false
     }
   },
   "boundaries": {

@@ -1,28 +1,15 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
 
+import { compare, compareSuite } from "@pptxbench/roundtrip-fidelity";
 import sharp from "sharp";
 
 import { fixtureParts, manifest, put, zipParts } from "./fixture.ts";
 
-const entry = import.meta.resolve("@pptxbench/roundtrip-fidelity");
-const source = entry.endsWith(".ts");
-const cli = fileURLToPath(new URL(source ? "./cli.ts" : "./cli.js", entry));
-
-function run(...args: string[]) {
-  return spawnSync(
-    process.execPath,
-    [...(source ? ["--conditions=source"] : []), cli, ...args],
-    { encoding: "utf8" },
-  );
-}
-
-void test("publishes a suite with page-weighted distances and complete-archive rates through the CLI", async (t) => {
+void test("publishes a suite with page-weighted distances and complete-archive rates", async (t) => {
   const root = await mkdtemp(path.join(tmpdir(), "pptxbench-roundtrip-suite-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const input = path.join(root, "input");
@@ -80,8 +67,7 @@ void test("publishes a suite with page-weighted distances and complete-archive r
   for (const page of [1, 2])
     await put(second, `renders/copy/${page}.png`, white);
 
-  const result = run("--suite", input, output);
-  assert.equal(result.status, 0, result.stderr);
+  await compareSuite(input, output);
   const summary = await readFile(path.join(output, "report.json"), "utf8");
   const report = JSON.parse(summary);
   assert.deepEqual(report.metric, {
@@ -150,18 +136,18 @@ void test("publishes a suite with page-weighted distances and complete-archive r
       await stat(path.join(output, "samples/1/assets/comparisons/1/1.png"))
     ).isFile(),
   );
-  const retry = run("--suite", input, output);
-  assert.equal(retry.status, 0, retry.stderr);
+  await compareSuite(input, output);
   await put(input, "environment.json", '{"host":"a"}');
-  const blocked = run("--suite", input, output);
-  assert.equal(blocked.status, 1, blocked.stderr);
-  assert.match(blocked.stderr, /Destination contains different files/u);
+  await assert.rejects(
+    compareSuite(input, output),
+    /Destination contains different files/u,
+  );
   assert.equal(
     await readFile(path.join(output, "report.json"), "utf8"),
     summary,
   );
-  const single = run(first, path.join(root, "single"));
-  assert.equal(single.status, 0, single.stderr);
+
+  await compare(first, path.join(root, "single"));
   assert.deepEqual(
     await readFile(path.join(root, "single/report.json")),
     await readFile(path.join(output, "samples/1/report.json")),

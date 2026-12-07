@@ -50,10 +50,6 @@
       "inputs": [],
       "outputs": [],
       "tags": ["quality:light"]
-    },
-    "compare": {
-      "cache": false,
-      "tags": ["work:on-demand"]
     }
   }
 }
