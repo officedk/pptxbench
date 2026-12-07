@@ -38,7 +38,7 @@
     "@pptxbench/tooling-config": "workspace:*",
     "@types/mdast": "^4.0.4",
     "@types/node": "catalog:node-24",
-    "@types/yauzl": "^2.10.3",
+    "@types/yauzl": "^3.4.0",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "tsrs": "catalog:",
