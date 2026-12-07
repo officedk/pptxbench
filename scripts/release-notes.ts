@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { WorkflowReport } from "@pptxbench/workflow-perf";
+import { renderMarkdown, table, text } from "@pptxbench/core";
+import { z } from "zod";
 
 import {
   checksumsFileName,
@@ -9,50 +10,93 @@ import {
   reportsArchiveName,
   sdkTarballName,
 } from "./release-bundle.ts";
-import { sampleDirectories, type SuiteInput } from "./snapshot.ts";
+import { isRecord, suiteManifestPaths, type SuiteInput } from "./snapshot.ts";
 
-type RenderReport = {
-  readonly pairs: readonly {
-    readonly left: string;
-    readonly right: string;
-    readonly distance: number | null;
-    readonly coverage: { readonly compared: number; readonly selected: number };
-  }[];
-};
+const coverageSchema = z.object({
+  compared: z.number(),
+  selected: z.number(),
+});
 
-type RoundtripReport = {
-  readonly groups: readonly {
-    readonly id: string;
-    readonly comparison: {
-      readonly distance: number | null;
-      readonly coverage: {
-        readonly compared: number;
-        readonly selected: number;
-      };
-    };
-    readonly archives: {
-      readonly passed: number;
-      readonly selected: number;
-      readonly rate: number;
-    };
-    readonly paragraphMatch: {
-      readonly matched: number;
-      readonly original: number;
-      readonly rate: number | null;
-    };
-    readonly fontMatch: {
-      readonly matched: number;
-      readonly original: number;
-      readonly rate: number | null;
-    };
-    readonly shapeGeometry: {
-      readonly withinTolerance: number;
-      readonly original: number;
-      readonly rate: number | null;
-      readonly maxDeviationPt: number | null;
-    };
-  }[];
-};
+const renderReportSchema = z.object({
+  pairs: z.array(
+    z.object({
+      left: z.string(),
+      right: z.string(),
+      distance: z.number().nullable(),
+      coverage: coverageSchema,
+    }),
+  ),
+});
+
+const matchSchema = z.object({
+  matched: z.number(),
+  original: z.number(),
+  rate: z.number().nullable(),
+});
+
+const roundtripReportSchema = z.object({
+  groups: z.array(
+    z.object({
+      id: z.string(),
+      comparison: z.object({
+        distance: z.number().nullable(),
+        coverage: coverageSchema,
+      }),
+      archives: z.object({
+        passed: z.number(),
+        selected: z.number(),
+        rate: z.number(),
+      }),
+      paragraphMatch: matchSchema,
+      fontMatch: matchSchema,
+      shapeGeometry: z.object({
+        withinTolerance: z.number(),
+        original: z.number(),
+        rate: z.number().nullable(),
+        maxDeviationPt: z.number().nullable(),
+      }),
+    }),
+  ),
+});
+
+const workflowReportSchema = z.object({
+  environment: z.object({
+    cpu: z.string(),
+    logicalCores: z.number(),
+    memoryBytes: z.number(),
+    os: z.string(),
+    kernel: z.string(),
+    toolVersions: z.record(z.string(), z.string()),
+  }),
+  groups: z.record(
+    z.string(),
+    z.object({
+      name: z.string(),
+      version: z.string(),
+    }),
+  ),
+  tracks: z.record(
+    z.string(),
+    z.object({
+      name: z.string(),
+      workloads: z.record(
+        z.string(),
+        z.object({
+          name: z.string(),
+          results: z.array(
+            z.object({
+              group: z.string(),
+              mode: z.string(),
+              totalNs: z.object({ p50: z.number() }),
+              speedup: z.number(),
+              peakRssBytes: z.object({ p50: z.number() }),
+            }),
+          ),
+        }),
+      ),
+    }),
+  ),
+});
 
 type GroupEntry = {
   readonly suite: string;
@@ -78,21 +122,30 @@ export type ReleaseNotesInput = {
   readonly reportsRoot: string;
 };
 
-function escapeCell(value: string): string {
-  return value
-    .replaceAll("\\", "\\\\")
-    .replaceAll("|", "\\|")
-    .replaceAll("\n", " ");
+function sanitizeInline(value: string): string {
+  return value.replaceAll(/\r\n|\r|\n/gu, " ");
 }
 
-function markdownTable(
+function cellText(value: string) {
+  return text(sanitizeInline(value));
+}
+
+function inlineCode(value: string) {
+  return { type: "inlineCode" as const, value: sanitizeInline(value) };
+}
+
+function heading(depth: 1 | 2, label: string) {
+  return { type: "heading" as const, depth, children: [cellText(label)] };
+}
+
+function textTable(
   headers: readonly string[],
   rows: readonly (readonly string[])[],
-): string {
-  const headerLine = `| ${headers.map(escapeCell).join(" | ")} |`;
-  const dividerLine = `| ${headers.map(() => "---").join(" | ")} |`;
-  const bodyLines = rows.map((row) => `| ${row.map(escapeCell).join(" | ")} |`);
-  return [headerLine, dividerLine, ...bodyLines].join("\n");
+) {
+  return table([
+    headers.map(cellText),
+    ...rows.map((row) => row.map(cellText)),
+  ]);
 }
 
 function formatFixed(value: number | null, digits: number): string {
@@ -117,10 +170,6 @@ function formatMiB(bytes: number): string {
   return (bytes / 2 ** 20).toFixed(2);
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 async function collectGroupVersions(
   inputs: readonly SuiteInput[],
 ): Promise<GroupEntry[]> {
@@ -136,15 +185,8 @@ async function collectGroupVersions(
   };
 
   for (const input of inputs) {
-    const manifests = input.samples
-      ? (await sampleDirectories(input.directory)).map((sample) =>
-          path.join(input.directory, sample, "case.json"),
-        )
-      : [path.join(input.directory, "case.json")];
-    for (const manifestPath of manifests) {
-      const parsed = JSON.parse(
-        await readFile(manifestPath, "utf8"),
-      ) as unknown;
+    for (const { filePath } of await suiteManifestPaths(input)) {
+      const parsed = JSON.parse(await readFile(filePath, "utf8")) as unknown;
       if (!isRecord(parsed)) continue;
       if (isRecord(parsed.referenceEngine)) {
         add(input.suite, "reference", parsed.referenceEngine);
@@ -168,33 +210,7 @@ async function readJsonFile(filePath: string): Promise<unknown> {
   return JSON.parse(await readFile(filePath, "utf8")) as unknown;
 }
 
-function expectObject(value: unknown, label: string): Record<string, unknown> {
-  if (!isRecord(value)) throw new Error(`Expected object for ${label}.`);
-  return value;
-}
-
-function parseRenderReport(value: unknown): RenderReport {
-  const root = expectObject(value, "render-consistency report");
-  if (!Array.isArray(root.pairs))
-    throw new Error("Expected pairs array in render-consistency report.");
-  return root as RenderReport;
-}
-
-function parseRoundtripReport(value: unknown): RoundtripReport {
-  const root = expectObject(value, "roundtrip-fidelity report");
-  if (!Array.isArray(root.groups))
-    throw new Error("Expected groups array in roundtrip-fidelity report.");
-  return root as RoundtripReport;
-}
-
-function parseWorkflowReport(value: unknown): WorkflowReport {
-  const root = expectObject(value, "workflow-perf report");
-  if (!isRecord(root.environment) || !isRecord(root.tracks))
-    throw new Error("Expected environment and tracks in workflow-perf report.");
-  return root as WorkflowReport;
-}
-
-/** Render minimal, deterministic pure-table release notes with no prose or relative links. */
+/** Render minimal, deterministic pure-table release notes via @pptxbench/core's mdast serializer. */
 export async function renderReleaseNotes(
   options: ReleaseNotesInput,
 ): Promise<string> {
@@ -202,30 +218,30 @@ export async function renderReleaseNotes(
     await Promise.all([
       readJsonFile(
         path.join(options.reportsRoot, "render-consistency", "report.json"),
-      ).then(parseRenderReport),
+      ).then((value) => renderReportSchema.parse(value)),
       readJsonFile(
         path.join(options.reportsRoot, "roundtrip-fidelity", "report.json"),
-      ).then(parseRoundtripReport),
+      ).then((value) => roundtripReportSchema.parse(value)),
       readJsonFile(
         path.join(options.reportsRoot, "workflow-perf", "report.json"),
-      ).then(parseWorkflowReport),
+      ).then((value) => workflowReportSchema.parse(value)),
       collectGroupVersions(options.inputs),
     ]);
 
-  const provenanceRows: [string, string][] = [
-    ["Snapshot tag", `\`${options.tag}\``],
-    ["Package", `\`${options.sdk.name}\``],
-    ["Version", `\`${options.sdk.version}\``],
+  const provenanceRows = [
+    [cellText("Snapshot tag"), inlineCode(options.tag)],
+    [cellText("Package"), inlineCode(options.sdk.name)],
+    [cellText("Version"), inlineCode(options.sdk.version)],
+    ...(options.sdk.commit === undefined
+      ? []
+      : [[cellText("Source commit"), inlineCode(options.sdk.commit)]]),
+    [cellText("SDK tarball SHA-256"), inlineCode(options.sdk.sha256)],
   ];
-  if (options.sdk.commit !== undefined) {
-    provenanceRows.push(["Source commit", `\`${options.sdk.commit}\``]);
-  }
-  provenanceRows.push(["SDK tarball SHA-256", `\`${options.sdk.sha256}\``]);
 
   const artifactRows = options.artifacts.map(({ fileName, bytes, sha256 }) => [
-    `\`${fileName}\``,
-    String(bytes),
-    `\`${sha256}\``,
+    inlineCode(fileName),
+    cellText(String(bytes)),
+    inlineCode(sha256),
   ]);
 
   const env = workflowReport.environment;
@@ -294,19 +310,18 @@ export async function renderReleaseNotes(
     }
   }
 
-  return (
-    [
-      `# ${options.tag}`,
-      "",
-      "## Artifacts",
-      "",
-      markdownTable(["Property", "Value"], provenanceRows),
-      "",
-      markdownTable(["File", "Size (bytes)", "SHA-256"], artifactRows),
-      "",
-      "## Environment and versions",
-      "",
-      markdownTable(
+  return renderMarkdown({
+    type: "root",
+    children: [
+      heading(1, options.tag),
+      heading(2, "Artifacts"),
+      table([[cellText("Property"), cellText("Value")], ...provenanceRows]),
+      table([
+        [cellText("File"), cellText("Size (bytes)"), cellText("SHA-256")],
+        ...artifactRows,
+      ]),
+      heading(2, "Environment and versions"),
+      textTable(
         ["Suite", "Group", "Name", "Version"],
         groupVersions.map((entry) => [
           entry.suite,
@@ -315,21 +330,12 @@ export async function renderReleaseNotes(
           entry.version,
         ]),
       ),
-      "",
-      markdownTable(["Host property", "Value"], hostRows),
-      "",
-      markdownTable(["Workflow tool", "Version"], toolRows),
-      "",
-      "## Render consistency",
-      "",
-      markdownTable(
-        ["Pair", "Page distance (sppd-v1)", "Coverage"],
-        renderRows,
-      ),
-      "",
-      "## Round-trip fidelity",
-      "",
-      markdownTable(
+      textTable(["Host property", "Value"], hostRows),
+      textTable(["Workflow tool", "Version"], toolRows),
+      heading(2, "Render consistency"),
+      textTable(["Pair", "Page distance (sppd-v1)", "Coverage"], renderRows),
+      heading(2, "Round-trip fidelity"),
+      textTable(
         [
           "Group",
           "Page distance (sppd-v1)",
@@ -342,10 +348,8 @@ export async function renderReleaseNotes(
         ],
         roundtripRows,
       ),
-      "",
-      "## Workflow performance",
-      "",
-      markdownTable(
+      heading(2, "Workflow performance"),
+      textTable(
         [
           "Track",
           "Workload",
@@ -357,17 +361,19 @@ export async function renderReleaseNotes(
         ],
         workflowRows,
       ),
-      "",
-      "## Offline verification",
-      "",
-      "```sh",
-      `gh release download ${options.tag} --repo officedk/pptxbench`,
-      `sha256sum -c ${checksumsFileName}`,
-      `tar -xzf ${inputsArchiveName}`,
-      `tar -xzf ${reportsArchiveName}`,
-      "pnpm install --frozen-lockfile",
-      `pnpm replay ./ --pptxdk ./${sdkTarballName} --check`,
-      "```",
-    ].join("\n") + "\n"
-  );
+      heading(2, "Offline verification"),
+      {
+        type: "code",
+        lang: "sh",
+        value: [
+          `gh release download ${options.tag} --repo officedk/pptxbench`,
+          `sha256sum -c ${checksumsFileName}`,
+          `tar -xzf ${inputsArchiveName}`,
+          `tar -xzf ${reportsArchiveName}`,
+          "pnpm install --frozen-lockfile",
+          `pnpm replay ./ --pptxdk ./${sdkTarballName} --check`,
+        ].join("\n"),
+      },
+    ],
+  });
 }

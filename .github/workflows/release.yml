@@ -26,12 +26,6 @@ jobs:
     env:
       SNAPSHOT_TAG: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
-      - name: Validate snapshot tag format
-        run: |
-          if [[ ! "$SNAPSHOT_TAG" =~ ^snapshot-[0-9]{8}(-[1-9][0-9]*)?$ ]]; then
-            echo "Invalid snapshot release tag: $SNAPSHOT_TAG" >&2
-            exit 1
-          fi
       - name: Check out release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -46,27 +40,24 @@ jobs:
           cache: true
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Download release assets
+      - name: Download release assets and body
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p "$RUNNER_TEMP/snapshot-verify"
+          verify_dir="$RUNNER_TEMP/snapshot-verify"
+          mkdir -p "$verify_dir"
           gh release download "$SNAPSHOT_TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --dir "$RUNNER_TEMP/snapshot-verify" \
-            --pattern pptxbench-inputs.tar.gz \
-            --pattern pptxbench-reports.tar.gz \
-            --pattern pptxdk.tgz \
-            --pattern SHA256SUMS
-      - name: Verify checksums and offline replay
+            --dir "$verify_dir"
+          gh release view "$SNAPSHOT_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json body \
+            --jq '.body' > "$verify_dir/RELEASE.md"
+      - name: Verify release bundle and offline replay
         run: |
           verify_dir="$RUNNER_TEMP/snapshot-verify"
           replay_dir="$RUNNER_TEMP/snapshot-replay"
-          for asset in pptxbench-inputs.tar.gz pptxbench-reports.tar.gz pptxdk.tgz SHA256SUMS; do
-            test -f "$verify_dir/$asset"
-          done
-          printf '%s\n' pptxbench-inputs.tar.gz pptxbench-reports.tar.gz pptxdk.tgz | diff -u - <(awk '{print $2}' "$verify_dir/SHA256SUMS")
-          (cd "$verify_dir" && sha256sum -c SHA256SUMS)
+          pnpm snapshot:release "$verify_dir" --tag "$SNAPSHOT_TAG" --verify-only
           tar -xzf "$verify_dir/pptxbench-inputs.tar.gz" -C "$verify_dir"
           tar -xzf "$verify_dir/pptxbench-reports.tar.gz" -C "$verify_dir"
           pnpm replay "$verify_dir" "$replay_dir" --pptxdk "$verify_dir/pptxdk.tgz" --check

@@ -86,15 +86,24 @@ function normalizeTarPath(entryPath: string): string {
 
 function parsePaxPath(data: Buffer): string | undefined {
   let offset = 0;
-  const text = data.toString("utf8");
-  while (offset < text.length) {
-    const space = text.indexOf(" ", offset);
+  while (offset < data.length) {
+    const space = data.indexOf(0x20, offset);
     if (space < 0) break;
-    const recordLength = Number.parseInt(text.slice(offset, space), 10);
-    if (!Number.isFinite(recordLength) || recordLength <= 0) break;
-    const record = text.slice(space + 1, offset + recordLength);
-    if (record.startsWith("path="))
+    const lengthText = data.subarray(offset, space).toString("ascii");
+    const recordLength = Number.parseInt(lengthText, 10);
+    if (
+      !Number.isFinite(recordLength) ||
+      recordLength <= space - offset + 1 ||
+      offset + recordLength > data.length
+    ) {
+      break;
+    }
+    const record = data
+      .subarray(space + 1, offset + recordLength)
+      .toString("utf8");
+    if (record.startsWith("path=")) {
       return record.slice("path=".length).replace(/\n$/u, "");
+    }
     offset += recordLength;
   }
   return undefined;

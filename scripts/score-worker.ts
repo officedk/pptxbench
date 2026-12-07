@@ -1,11 +1,9 @@
 import { workerData } from "node:worker_threads";
 
-import { compareSuite as scoreRenderConsistency } from "@pptxbench/render-consistency";
-import { compareSuite as scoreRoundtripFidelity } from "@pptxbench/roundtrip-fidelity";
-import { compare as scoreWorkflowPerf } from "@pptxbench/workflow-perf";
+import { isSuite, scoreSuiteByName, type Suite } from "./score-suite.ts";
 
 function readPayload(value: unknown): {
-  readonly suite: "render-consistency" | "roundtrip-fidelity" | "workflow-perf";
+  readonly suite: Suite;
   readonly directory: string;
   readonly outputDirectory: string;
 } {
@@ -18,9 +16,8 @@ function readPayload(value: unknown): {
     outputDirectory?: unknown;
   };
   if (
-    (suite !== "render-consistency" &&
-      suite !== "roundtrip-fidelity" &&
-      suite !== "workflow-perf") ||
+    typeof suite !== "string" ||
+    !isSuite(suite) ||
     typeof directory !== "string" ||
     typeof outputDirectory !== "string"
   ) {
@@ -30,11 +27,4 @@ function readPayload(value: unknown): {
 }
 
 const { suite, directory, outputDirectory } = readPayload(workerData);
-
-if (suite === "render-consistency") {
-  await scoreRenderConsistency(directory, outputDirectory);
-} else if (suite === "roundtrip-fidelity") {
-  await scoreRoundtripFidelity(directory, outputDirectory);
-} else {
-  await scoreWorkflowPerf(directory, outputDirectory);
-}
+await scoreSuiteByName(suite, directory, outputDirectory);

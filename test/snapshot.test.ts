@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { crc32, deflateSync } from "node:zlib";
+import { crc32, deflateSync, gzipSync } from "node:zlib";
 
 const replayScript = fileURLToPath(
   new URL("../scripts/replay.ts", import.meta.url),
@@ -215,6 +215,44 @@ async function createTarball(
   return archive;
 }
 
+/** Build a minimal tar block for testing PAX multibyte headers and GNU longlinks. */
+function rawTarHeader(name: string, size: number, typeFlag: string): Buffer {
+  const header = Buffer.alloc(512);
+  header.write(name, 0, 100, "utf8");
+  header.write("0000644\0", 100, 8, "utf8");
+  header.write("0000000\0", 108, 8, "utf8");
+  header.write("0000000\0", 116, 8, "utf8");
+  header.write(size.toString(8).padStart(11, "0") + "\0", 124, 12, "utf8");
+  header.write("00000000000\0", 136, 12, "utf8");
+  header.write("        ", 148, 8, "utf8");
+  header.write(typeFlag, 156, 1, "utf8");
+  header.write("ustar\0", 257, 6, "utf8");
+  header.write("00", 263, 2, "utf8");
+  let sum = 0;
+  for (const byte of header) sum += byte;
+  header.write(sum.toString(8).padStart(6, "0") + "\0 ", 148, 8, "utf8");
+  return header;
+}
+
+function padTar(data: Buffer): Buffer {
+  const padded = Math.ceil(data.length / 512) * 512;
+  const out = Buffer.alloc(padded);
+  data.copy(out);
+  return out;
+}
+
+function paxRecord(key: string, value: string): Buffer {
+  const tail = Buffer.from(` ${key}=${value}\n`, "utf8");
+  let digits = 1;
+  while (String(digits + tail.length).length !== digits) {
+    digits = String(digits + tail.length).length;
+  }
+  return Buffer.concat([
+    Buffer.from(String(digits + tail.length), "ascii"),
+    tail,
+  ]);
+}
+
 function run(
   script: string,
   args: readonly string[],
@@ -342,6 +380,62 @@ void test("replays an external snapshot, supports single-suite filtering, and ve
   );
   assert.equal(badSdk.status, 1, badSdk.stdout);
   assert.match(badSdk.stderr, /0\.9\.9[\s\S]*0\.3\.1/u);
+
+  const manifestBytes = Buffer.from(
+    JSON.stringify({ name: "@officedk/pptxdk", version: "0.3.1" }) + "\n",
+  );
+  const paxPayload = Buffer.concat([
+    paxRecord("uname", "开发者"),
+    paxRecord("path", "package/package.json"),
+  ]);
+  const paxTar = path.join(root, "pax-utf8.tgz");
+  await writeFile(
+    paxTar,
+    gzipSync(
+      Buffer.concat([
+        rawTarHeader("PaxHeader", paxPayload.length, "x"),
+        padTar(paxPayload),
+        rawTarHeader("placeholder", manifestBytes.length, "0"),
+        padTar(manifestBytes),
+        Buffer.alloc(1024),
+      ]),
+    ),
+  );
+  const paxOk = runCli(
+    replayScript,
+    snapshot,
+    path.join(root, "pax-checked"),
+    "--suite",
+    "render-consistency",
+    "--pptxdk",
+    paxTar,
+  );
+  assert.equal(paxOk.status, 0, paxOk.stderr);
+
+  const longName = Buffer.from("package/package.json\0", "utf8");
+  const gnuLongTar = path.join(root, "gnu-longlink.tgz");
+  await writeFile(
+    gnuLongTar,
+    gzipSync(
+      Buffer.concat([
+        rawTarHeader("././@LongLink", longName.length, "L"),
+        padTar(longName),
+        rawTarHeader("truncated", manifestBytes.length, "0"),
+        padTar(manifestBytes),
+        Buffer.alloc(1024),
+      ]),
+    ),
+  );
+  const gnuOk = runCli(
+    replayScript,
+    snapshot,
+    path.join(root, "gnu-checked"),
+    "--suite",
+    "render-consistency",
+    "--pptxdk",
+    gnuLongTar,
+  );
+  assert.equal(gnuOk.status, 0, gnuOk.stderr);
 });
 
 void test("rejects a recomputation that differs from the shipped reference outputs", async (t) => {
@@ -569,6 +663,89 @@ void test("snapshot:pack rejects invalid tags, mismatched SDK tarballs, and tamp
   assert.equal(tampered.status, 1, tampered.stdout);
   assert.match(tampered.stderr, /differs from the reference outputs/u);
   await assert.rejects(stat(tamperedOut), { code: "ENOENT" });
+
+  // Missing required pptxdk-cli group in workflow-perf must fail even when pptxdk-sdk is present.
+  const missingCliSnapshot = path.join(root, "snapshot-missing-cli");
+  await writeSnapshot(missingCliSnapshot, "0.3.1");
+  const workflowCasePath = path.join(
+    missingCliSnapshot,
+    "workflow-perf",
+    "cases",
+    "agent-workflow",
+    "case.json",
+  );
+  const wf = workflowManifest(2, "0.3.1");
+  const { "pptxdk-cli": _droppedGroup, ...remainingGroups } = wf.groups;
+  const { "pptxdk-cli": _droppedRuns, ...remainingRuns } =
+    wf.tracks["create-and-qa"].workloads.brief.groups;
+  await writeFile(
+    workflowCasePath,
+    JSON.stringify({
+      ...wf,
+      groups: remainingGroups,
+      tracks: {
+        "create-and-qa": {
+          ...wf.tracks["create-and-qa"],
+          workloads: {
+            brief: {
+              ...wf.tracks["create-and-qa"].workloads.brief,
+              groups: remainingRuns,
+            },
+          },
+        },
+      },
+    }),
+  );
+  const missingCliOut = path.join(root, "out-missing-cli");
+  const missingCli = runCli(
+    packScript,
+    missingCliSnapshot,
+    "--pptxdk",
+    validSdk,
+    "--tag",
+    "snapshot-20261207",
+    "--out-dir",
+    missingCliOut,
+  );
+  assert.equal(missingCli.status, 1, missingCli.stdout);
+  assert.match(missingCli.stderr, /missing groups\.pptxdk-cli/u);
+  await assert.rejects(stat(missingCliOut), { code: "ENOENT" });
+
+  // Renaming pptxdk to pptxdk-dev in render-consistency must fail because groups.pptxdk is required.
+  const renamedGroupSnapshot = path.join(root, "snapshot-renamed-group");
+  await writeSnapshot(renamedGroupSnapshot, "0.3.1");
+  await writeFile(
+    path.join(
+      renamedGroupSnapshot,
+      "render-consistency",
+      "cases",
+      "sample-a",
+      "case.json",
+    ),
+    JSON.stringify({
+      case: "Render sample",
+      size: { width: 2, height: 2 },
+      pages: [1],
+      groups: {
+        powerpoint: { name: "PowerPoint", version: "16" },
+        "pptxdk-dev": { name: "pptxdk", version: "0.3.1" },
+      },
+    }),
+  );
+  const renamedOut = path.join(root, "out-renamed-group");
+  const renamed = runCli(
+    packScript,
+    renamedGroupSnapshot,
+    "--pptxdk",
+    validSdk,
+    "--tag",
+    "snapshot-20261207",
+    "--out-dir",
+    renamedOut,
+  );
+  assert.equal(renamed.status, 1, renamed.stdout);
+  assert.match(renamed.stderr, /missing groups\.pptxdk/u);
+  await assert.rejects(stat(renamedOut), { code: "ENOENT" });
 });
 
 void test("snapshot:release verifies bundle integrity and pushed clean Git state before invoking gh", async (t) => {
@@ -742,6 +919,57 @@ void test("snapshot:release fails closed before invoking gh on bundle, Git state
   assert.equal(remoteTag.status, 1, remoteTag.stdout);
   assert.match(remoteTag.stderr, /already exists on origin/u);
 
-  // Confirm gh was never invoked across any of the 7 guard failures.
+  // 8. Zero-byte asset with matching empty SHA-256 must be rejected.
+  const emptyAssetBundle = path.join(root, "empty-asset-bundle");
+  await cp(bundle, emptyAssetBundle, { recursive: true });
+  await writeFile(path.join(emptyAssetBundle, "pptxdk.tgz"), Buffer.alloc(0));
+  const emptySha = createHash("sha256").update(Buffer.alloc(0)).digest("hex");
+  const updatedChecksums = (
+    await readFile(path.join(emptyAssetBundle, "SHA256SUMS"), "utf8")
+  ).replace(/^[0-9a-f]{64}  pptxdk\.tgz$/mu, `${emptySha}  pptxdk.tgz`);
+  await writeFile(path.join(emptyAssetBundle, "SHA256SUMS"), updatedChecksums);
+  const emptyAsset = run(
+    releaseScript,
+    [emptyAssetBundle, "--tag", "snapshot-20261207", "--verify-only"],
+    { cwd: root, env: fixture.env },
+  );
+  assert.equal(emptyAsset.status, 1, emptyAsset.stdout);
+  assert.match(emptyAsset.stderr, /Empty release asset pptxdk\.tgz/u);
+
+  // 9. RELEASE.md with matching heading but stale tag reference in body must be rejected.
+  const staleTagBundle = path.join(root, "stale-tag-bundle");
+  await cp(bundle, staleTagBundle, { recursive: true });
+  const staleNotes = (
+    await readFile(path.join(staleTagBundle, "RELEASE.md"), "utf8")
+  ).replace(
+    "gh release download snapshot-20261207",
+    "gh release download snapshot-20261206",
+  );
+  await writeFile(path.join(staleTagBundle, "RELEASE.md"), staleNotes);
+  const staleTag = run(
+    releaseScript,
+    [staleTagBundle, "--tag", "snapshot-20261207", "--verify-only"],
+    { cwd: root, env: fixture.env },
+  );
+  assert.equal(staleTag.status, 1, staleTag.stdout);
+  assert.match(staleTag.stderr, /snapshot-20261207/u);
+
+  // 10. Invalid calendar date tag rejected by shared --verify-only entrypoint.
+  const badDateTag = run(
+    releaseScript,
+    [bundle, "--tag", "snapshot-20260230", "--verify-only"],
+    { cwd: root, env: fixture.env },
+  );
+  assert.equal(badDateTag.status, 2, badDateTag.stdout);
+
+  // 11. Valid --verify-only succeeds outside any git repo without invoking gh.
+  const verifyOnly = run(
+    releaseScript,
+    [bundle, "--tag", "snapshot-20261207", "--verify-only"],
+    { cwd: root, env: fixture.env },
+  );
+  assert.equal(verifyOnly.status, 0, verifyOnly.stderr);
+
+  // Confirm gh was never invoked across any guard failure or --verify-only run.
   await assert.rejects(stat(fixture.log), { code: "ENOENT" });
 });

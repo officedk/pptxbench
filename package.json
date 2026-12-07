@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@boringparts/verule": "catalog:",
+    "@pptxbench/core": "workspace:*",
     "@pptxbench/render-consistency": "workspace:*",
     "@pptxbench/roundtrip-fidelity": "workspace:*",
     "@pptxbench/tooling-config": "workspace:*",
@@ -30,7 +31,8 @@
     "oxlint": "catalog:",
     "tsrs": "catalog:",
     "turbo": "catalog:",
-    "typescript-7": "catalog:"
+    "typescript-7": "catalog:",
+    "zod": "catalog:"
   },
   "devEngines": {
     "runtime": {

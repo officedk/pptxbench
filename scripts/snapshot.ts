@@ -4,20 +4,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
 
-import { compareSuite as scoreRenderConsistency } from "@pptxbench/render-consistency";
-import { compareSuite as scoreRoundtripFidelity } from "@pptxbench/roundtrip-fidelity";
-import { compare as scoreWorkflowPerf } from "@pptxbench/workflow-perf";
-
+import { scoreSuiteByName, suites, type Suite } from "./score-suite.ts";
 import { extractTarEntry } from "./tar.ts";
 
-/** The scored suites and the snapshot directory contract they share. */
-export const suites = [
-  "render-consistency",
-  "roundtrip-fidelity",
-  "workflow-perf",
-] as const;
-
-export type Suite = (typeof suites)[number];
+export { isSuite, suites, type Suite } from "./score-suite.ts";
 
 export type SuiteInput = {
   readonly suite: Suite;
@@ -38,12 +28,18 @@ export type SdkTarball = {
 
 const workerUrl = new URL("./score-worker.ts", import.meta.url);
 
-export function isSuite(value: string): value is Suite {
-  return (suites as readonly string[]).includes(value);
-}
+const requiredSdkGroups: Record<Suite, readonly string[]> = {
+  "render-consistency": ["pptxdk"],
+  "roundtrip-fidelity": ["pptxdk"],
+  "workflow-perf": ["pptxdk-cli", "pptxdk-sdk"],
+};
 
 export function sha256Hex(bytes: Buffer): string {
   return createHash("sha256").update(bytes).digest("hex");
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isEnoent(error: unknown): boolean {
@@ -79,6 +75,21 @@ export async function sampleDirectories(root: string): Promise<string[]> {
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
     .toSorted();
+}
+
+/** Enumerate every case.json manifest belonging to one suite input. */
+export async function suiteManifestPaths(
+  input: SuiteInput,
+): Promise<readonly { readonly label: string; readonly filePath: string }[]> {
+  if (!input.samples) {
+    return [
+      { label: input.suite, filePath: path.join(input.directory, "case.json") },
+    ];
+  }
+  return (await sampleDirectories(input.directory)).map((sample) => ({
+    label: `${input.suite}/${sample}`,
+    filePath: path.join(input.directory, sample, "case.json"),
+  }));
 }
 
 /** The workflow suite scores exactly one input package per snapshot. */
@@ -139,13 +150,7 @@ export async function scoreSuite(
   input: SuiteInput,
   outputDirectory: string,
 ): Promise<void> {
-  if (input.suite === "render-consistency") {
-    await scoreRenderConsistency(input.directory, outputDirectory);
-  } else if (input.suite === "roundtrip-fidelity") {
-    await scoreRoundtripFidelity(input.directory, outputDirectory);
-  } else {
-    await scoreWorkflowPerf(input.directory, outputDirectory);
-  }
+  await scoreSuiteByName(input.suite, input.directory, outputDirectory);
 }
 
 function scoreSuiteInWorker(
@@ -214,10 +219,10 @@ export async function readSdkTarball(tarballPath: string): Promise<SdkTarball> {
       { cause: error },
     );
   }
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  if (!isRecord(parsed)) {
     throw new Error(`Invalid package/package.json object in ${resolved}`);
   }
-  const { name, version } = parsed as { name?: unknown; version?: unknown };
+  const { name, version } = parsed;
   if (name !== "@officedk/pptxdk") {
     throw new Error(
       `Expected package name "@officedk/pptxdk" in ${resolved}, got ${JSON.stringify(name)}`,
@@ -236,11 +241,7 @@ export async function readSdkTarball(tarballPath: string): Promise<SdkTarball> {
   };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** Verify that every pptxdk version recorded in the input packages matches the supplied SDK tarball. */
+/** Verify that every required and declared pptxdk version in the inputs matches the SDK tarball. */
 export async function verifySdkMatchesInputs(
   sdkVersion: string,
   inputs: readonly SuiteInput[],
@@ -248,76 +249,49 @@ export async function verifySdkMatchesInputs(
   const mismatches: string[] = [];
 
   for (const input of inputs) {
-    if (input.samples) {
-      for (const sample of await sampleDirectories(input.directory)) {
-        const manifestPath = path.join(input.directory, sample, "case.json");
-        const parsed = JSON.parse(
-          await readFile(manifestPath, "utf8"),
-        ) as unknown;
-        const groups =
-          isRecord(parsed) && isRecord(parsed.groups)
-            ? parsed.groups
+    const requiredKeys = requiredSdkGroups[input.suite];
+    for (const { label, filePath } of await suiteManifestPaths(input)) {
+      const parsed = JSON.parse(await readFile(filePath, "utf8")) as unknown;
+      const groups =
+        isRecord(parsed) && isRecord(parsed.groups) ? parsed.groups : undefined;
+
+      if (input.suite === "workflow-perf") {
+        const environment =
+          isRecord(parsed) && isRecord(parsed.environment)
+            ? parsed.environment
             : undefined;
-        const pptxdkKeys = groups
-          ? Object.keys(groups).filter(
-              (key) => key === "pptxdk" || key.startsWith("pptxdk-"),
-            )
-          : [];
-        if (pptxdkKeys.length === 0) {
+        const toolVersions =
+          environment && isRecord(environment.toolVersions)
+            ? environment.toolVersions
+            : undefined;
+        const toolVersion = toolVersions?.pptxdk;
+        if (toolVersion !== sdkVersion) {
           mismatches.push(
-            `${input.suite}/${sample}: missing pptxdk group entry in case.json`,
+            `${label} environment.toolVersions.pptxdk is ${JSON.stringify(toolVersion)}, expected ${JSON.stringify(sdkVersion)}`,
           );
-          continue;
         }
-        for (const key of pptxdkKeys) {
-          const entry = groups![key];
-          const recorded = isRecord(entry) ? entry.version : undefined;
-          if (recorded !== sdkVersion) {
-            mismatches.push(
-              `${input.suite}/${sample} groups.${key}.version is ${JSON.stringify(recorded)}, expected ${JSON.stringify(sdkVersion)}`,
-            );
+      }
+
+      const checkedKeys = new Set<string>(requiredKeys);
+      if (groups) {
+        for (const key of Object.keys(groups)) {
+          if (key === "pptxdk" || key.startsWith("pptxdk-")) {
+            checkedKeys.add(key);
           }
         }
       }
-      continue;
-    }
 
-    const manifestPath = path.join(input.directory, "case.json");
-    const parsed = JSON.parse(await readFile(manifestPath, "utf8")) as unknown;
-    const environment =
-      isRecord(parsed) && isRecord(parsed.environment)
-        ? parsed.environment
-        : undefined;
-    const toolVersions =
-      environment && isRecord(environment.toolVersions)
-        ? environment.toolVersions
-        : undefined;
-    const toolVersion = toolVersions?.pptxdk;
-    if (toolVersion !== sdkVersion) {
-      mismatches.push(
-        `${input.suite} environment.toolVersions.pptxdk is ${JSON.stringify(toolVersion)}, expected ${JSON.stringify(sdkVersion)}`,
-      );
-    }
-    const groups =
-      isRecord(parsed) && isRecord(parsed.groups) ? parsed.groups : undefined;
-    const pptxdkKeys = groups
-      ? Object.keys(groups).filter(
-          (key) => key === "pptxdk" || key.startsWith("pptxdk-"),
-        )
-      : [];
-    if (pptxdkKeys.length === 0) {
-      mismatches.push(
-        `${input.suite}: missing pptxdk group entry in case.json`,
-      );
-      continue;
-    }
-    for (const key of pptxdkKeys) {
-      const entry = groups![key];
-      const recorded = isRecord(entry) ? entry.version : undefined;
-      if (recorded !== sdkVersion) {
-        mismatches.push(
-          `${input.suite} groups.${key}.version is ${JSON.stringify(recorded)}, expected ${JSON.stringify(sdkVersion)}`,
-        );
+      for (const key of checkedKeys) {
+        const entry = groups?.[key];
+        if (!isRecord(entry)) {
+          mismatches.push(`${label}: missing groups.${key} entry in case.json`);
+          continue;
+        }
+        if (entry.version !== sdkVersion) {
+          mismatches.push(
+            `${label} groups.${key}.version is ${JSON.stringify(entry.version)}, expected ${JSON.stringify(sdkVersion)}`,
+          );
+        }
       }
     }
   }

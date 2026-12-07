@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import { isValidSnapshotTag, verifyReleaseBundle } from "./release-bundle.ts";
 
 const usage =
-  "Usage: pnpm snapshot:release <bundle-dir> --tag <snapshot-YYYYMMDD[-N]> [--prerelease]\n";
+  "Usage: pnpm snapshot:release <bundle-dir> --tag <snapshot-YYYYMMDD[-N]> [--prerelease] [--verify-only]\n";
 
 function git(args: readonly string[], cwd: string): string {
   try {
@@ -64,7 +64,7 @@ function verifyGitState(cwd: string, tag: string): string {
   );
   if (!pushed) {
     throw new Error(
-      `Current HEAD ${head} is not reachable on origin; push before releasing ${tag}.`,
+      `Current HEAD ${head} is not reachable from any known origin branch tip; run git fetch or git push before releasing ${tag}.`,
     );
   }
 
@@ -111,6 +111,7 @@ async function release(): Promise<void> {
       options: {
         tag: { type: "string" },
         prerelease: { type: "boolean", default: false },
+        "verify-only": { type: "boolean", default: false },
         help: { type: "boolean", default: false },
       },
     });
@@ -142,11 +143,16 @@ async function release(): Promise<void> {
   }
 
   const bundleDirectory = path.resolve(positionals[0]!);
-  const cwd = process.cwd();
   const { notesPath, assetPaths } = await verifyReleaseBundle(
     bundleDirectory,
     tag,
   );
+  if (values["verify-only"]) {
+    process.stdout.write(`Verified release bundle for ${tag}\n`);
+    return;
+  }
+
+  const cwd = process.cwd();
   const target = verifyGitState(cwd, tag);
 
   await runGh(

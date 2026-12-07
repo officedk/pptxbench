@@ -1,7 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { isFile, sha256Hex } from "./snapshot.ts";
+import { sha256Hex } from "./snapshot.ts";
 
 export const inputsArchiveName = "pptxbench-inputs.tar.gz";
 export const reportsArchiveName = "pptxbench-reports.tar.gz";
@@ -25,6 +25,7 @@ export const releaseAssetNames = [
 ] as const;
 
 const snapshotTagPattern = /^snapshot-(\d{4})(\d{2})(\d{2})(?:-([1-9]\d*))?$/u;
+const snapshotTagMentionPattern = /\bsnapshot-\d{8}(?:-[1-9]\d*)?\b/gu;
 const commitShaPattern = /^[0-9a-f]{7,40}$/iu;
 
 export function isValidSnapshotTag(tag: string): boolean {
@@ -55,7 +56,33 @@ export function formatChecksums(
   );
 }
 
-/** Verify a staged release bundle directory before publishing it to GitHub Releases. */
+async function requireNonEmptyFile(
+  filePath: string,
+  description: string,
+): Promise<void> {
+  let info;
+  try {
+    info = await stat(filePath);
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "ENOENT"
+    ) {
+      throw new Error(`Missing ${description}`, { cause: error });
+    }
+    throw error;
+  }
+  if (!info.isFile()) {
+    throw new Error(`Expected regular file for ${description}`);
+  }
+  if (info.size === 0) {
+    throw new Error(`Empty ${description}`);
+  }
+}
+
+/** Verify a staged or downloaded release bundle directory before publishing or replaying. */
 export async function verifyReleaseBundle(
   bundleDirectory: string,
   expectedTag: string,
@@ -64,9 +91,10 @@ export async function verifyReleaseBundle(
   readonly assetPaths: readonly string[];
 }> {
   const notesPath = path.join(bundleDirectory, releaseNotesFileName);
-  if (!(await isFile(notesPath))) {
-    throw new Error(`Missing ${releaseNotesFileName} in ${bundleDirectory}`);
-  }
+  await requireNonEmptyFile(
+    notesPath,
+    `${releaseNotesFileName} in ${bundleDirectory}`,
+  );
   const notes = await readFile(notesPath, "utf8");
   const firstLine = notes.split("\n", 1)[0]?.trim();
   if (firstLine !== `# ${expectedTag}`) {
@@ -74,12 +102,28 @@ export async function verifyReleaseBundle(
       `${releaseNotesFileName} targets ${JSON.stringify(firstLine)}, expected "# ${expectedTag}"`,
     );
   }
+  if (!notes.includes(`gh release download ${expectedTag} `)) {
+    throw new Error(
+      `${releaseNotesFileName} is missing the offline download command for ${expectedTag}`,
+    );
+  }
+  const mentionedTags = [...notes.matchAll(snapshotTagMentionPattern)].map(
+    (match) => match[0],
+  );
+  const mismatchedTags = [...new Set(mentionedTags)].filter(
+    (tag) => tag !== expectedTag,
+  );
+  if (mismatchedTags.length > 0) {
+    throw new Error(
+      `${releaseNotesFileName} references unexpected snapshot tag(s): ${mismatchedTags.join(", ")} (expected ${expectedTag})`,
+    );
+  }
 
   for (const name of releaseAssetNames) {
-    const filePath = path.join(bundleDirectory, name);
-    if (!(await isFile(filePath))) {
-      throw new Error(`Missing release asset ${name} in ${bundleDirectory}`);
-    }
+    await requireNonEmptyFile(
+      path.join(bundleDirectory, name),
+      `release asset ${name} in ${bundleDirectory}`,
+    );
   }
 
   const checksumsPath = path.join(bundleDirectory, checksumsFileName);

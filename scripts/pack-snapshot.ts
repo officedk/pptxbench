@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -156,15 +156,29 @@ async function pack(): Promise<void> {
       reportsRoot,
     });
 
-    // Write output files only after scoring, determinism verification, and archive assembly succeed.
-    await mkdir(output, { recursive: true });
-    await Promise.all([
-      writeFile(path.join(output, inputsArchiveName), inputsBuffer),
-      writeFile(path.join(output, reportsArchiveName), reportsBuffer),
-      writeFile(path.join(output, sdkTarballName), sdk.bytes),
-      writeFile(path.join(output, checksumsFileName), checksumsText),
-      writeFile(path.join(output, releaseNotesFileName), releaseNotes),
-    ]);
+    // Stage all release files on the destination filesystem before swapping them into place.
+    const parent = path.dirname(output);
+    await mkdir(parent, { recursive: true });
+    const bundleStage = await mkdtemp(path.join(parent, ".pptxbench-bundle-"));
+    try {
+      const stagedFiles = [
+        [inputsArchiveName, inputsBuffer],
+        [reportsArchiveName, reportsBuffer],
+        [sdkTarballName, sdk.bytes],
+        [checksumsFileName, checksumsText],
+        [releaseNotesFileName, releaseNotes],
+      ] as const;
+      await Promise.all(
+        stagedFiles.map(([name, data]) =>
+          writeFile(path.join(bundleStage, name), data),
+        ),
+      );
+      await rm(output, { recursive: true, force: true });
+      await rename(bundleStage, output);
+    } catch (error) {
+      await rm(bundleStage, { recursive: true, force: true });
+      throw error;
+    }
 
     process.stdout.write(
       `Wrote ${path.join(output, inputsArchiveName)} (${countFiles(inputEntries)} files)\n`,
