@@ -9,6 +9,7 @@ import type { ExportSlidesRequest } from "@pptxbench/engine-host";
 import { z } from "zod";
 
 import type { PresentationHosts } from "../src/index.ts";
+import { summarizeFailure } from "../src/presentation.ts";
 
 const exec = promisify(execFile);
 const docker = (args: string[]) =>
@@ -36,15 +37,12 @@ const fontconfig = `<?xml version="1.0"?>
 
 type Font = { fileName: string; bytes: Uint8Array };
 
-function failureSummary(error: unknown): string {
+export function failureSummary(error: unknown): string {
   const execution = error as Error & { stdout?: string; stderr?: string };
-  const lines = [execution.stderr, execution.stdout, execution.message]
-    .filter((value): value is string => Boolean(value))
-    .flatMap((value) => value.split(/\r?\n/u))
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const line = lines.at(-1) ?? "unknown error";
-  return line.length > 500 ? `${line.slice(0, 497)}...` : line;
+  return summarizeFailure(
+    [[execution.stderr], [execution.stdout], [execution.message]],
+    "unknown error",
+  );
 }
 
 /** Start one isolated collector container exposing the LibreOffice renderer,
@@ -201,8 +199,9 @@ export async function startCollector(
           "-o",
           `${work}/project`,
         ]);
+        await run("rm", "-f", `${work}/source.pptx`);
         const copies = (
-          await run("find", `${work}/project`, "-type", "f", "-name", "*.pptx")
+          await run("find", work, "-type", "f", "-name", "*.pptx")
         ).trim();
         if (copies)
           throw new Error(

@@ -421,3 +421,147 @@ void test("records a conversion failure without a candidate document and continu
     ],
   );
 });
+
+void test("records a conversion failure for any candidate group and keeps collecting the rest", async (t) => {
+  const source = presentation("Original");
+  const rebuilt = {
+    pptxdk: presentation("Rebuilt with pptxdk"),
+    "ppt-master": presentation("Rebuilt with PPT Master"),
+    libreoffice: presentation("Resaved with LibreOffice"),
+    wps: presentation("Resaved with WPS"),
+  };
+  const candidates = ["pptxdk", "ppt-master", "libreoffice", "wps"] as const;
+  const cases = [
+    ["pptxdk", "throw", "pptxdk codegen crashed"],
+    [
+      "libreoffice",
+      "empty",
+      "LibreOffice Impress produced an empty presentation",
+    ],
+    ["wps", "empty", "WPS Presentation produced an empty presentation"],
+  ] as const;
+
+  for (const [failed, mode, failure] of cases) {
+    await t.test(failed, async (t) => {
+      const root = await mkdtemp(
+        join(tmpdir(), `pptxbench-collect-${failed}-`),
+      );
+      t.after(() => rm(root, { recursive: true, force: true }));
+      const collected = join(root, "input");
+      const output = join(root, "output");
+      const rendered = new Set<Uint8Array>();
+      function candidate(id: (typeof candidates)[number]): Uint8Array {
+        if (id !== failed) return rebuilt[id];
+        if (mode === "empty") return new Uint8Array();
+        throw new Error(failure);
+      }
+      const hosts: PresentationHosts = {
+        windows: {
+          preflight(engine, requirements) {
+            return Promise.resolve({
+              engine,
+              ...requirements,
+              fonts: [font],
+              sessionId: 1,
+              signature: "Valid",
+              signer: engine,
+            });
+          },
+          exportSlides(engine, request) {
+            assert.equal(engine, "powerpoint");
+            rendered.add(request.pptx);
+            return Promise.resolve({
+              slides: [{ page: 1, png }],
+              exportDescription: "PowerPoint Slide.Export",
+            });
+          },
+          open(engine, { pptx }) {
+            assert.equal(engine, "wps");
+            assert.equal(pptx, source);
+            return Promise.resolve({ sessionId: "wps-copy", slideCount: 1 });
+          },
+          saveAs() {
+            return Promise.resolve(candidate("wps"));
+          },
+          close() {
+            return Promise.resolve();
+          },
+        },
+        libreoffice: {
+          version: "7.4.7.2",
+          exportSlides: () => {
+            throw new Error("Unexpected LibreOffice rendering");
+          },
+          saveAs() {
+            return Promise.resolve(candidate("libreoffice"));
+          },
+        },
+        pptxdk: {
+          version: "0.3.1",
+          exportSlides: () => {
+            throw new Error("Unexpected SDK rendering");
+          },
+          rebuild() {
+            return Promise.resolve({ pptx: candidate("pptxdk") });
+          },
+        },
+        pptMaster: {
+          version: "v6.10.1",
+          rebuild() {
+            return Promise.resolve({ pptx: candidate("ppt-master") });
+          },
+        },
+      };
+
+      await collectPresentation(
+        "roundtrip-fidelity",
+        collected,
+        { ...input, pptx: source, pages: [1] },
+        hosts,
+      );
+
+      const manifest = JSON.parse(
+        await readFile(join(collected, "case.json"), "utf8"),
+      );
+      assert.equal(manifest.groups[failed].conversionFailure, failure);
+      await assert.rejects(
+        stat(join(collected, "candidates", failed, "rebuilt.pptx")),
+        { code: "ENOENT" },
+      );
+      for (const id of candidates) {
+        if (id === failed) continue;
+        assert.equal(manifest.groups[id].conversionFailure, undefined);
+        assert.deepEqual(
+          await readFile(join(collected, "candidates", id, "rebuilt.pptx")),
+          Buffer.from(rebuilt[id]),
+        );
+      }
+      assert.deepEqual(
+        rendered,
+        new Set([
+          source,
+          ...candidates.filter((id) => id !== failed).map((id) => rebuilt[id]),
+        ]),
+      );
+
+      await compareRoundtrip(collected, output);
+      const report = JSON.parse(
+        await readFile(join(output, "report.json"), "utf8"),
+      );
+      for (const group of report.groups) {
+        assert.deepEqual(
+          group.comparison.coverage,
+          group.id === failed
+            ? { compared: 0, selected: 1 }
+            : { compared: 1, selected: 1 },
+        );
+        if (group.id !== failed) assert.notEqual(group.archive, null);
+      }
+      const failedGroup = report.groups.find(
+        ({ id }: { id: string }) => id === failed,
+      );
+      assert.equal(failedGroup.conversionFailure, failure);
+      assert.equal(failedGroup.archive, null);
+    });
+  }
+});

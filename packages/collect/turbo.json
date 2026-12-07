@@ -35,13 +35,13 @@
     },
     "test": {
       "dependsOn": ["^typecheck"],
-      "inputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "vendor/ppt-master/**"],
       "outputs": [],
       "tags": ["quality:light"]
     },
     "test:dist": {
       "dependsOn": ["build", "^build"],
-      "inputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "vendor/ppt-master/**"],
       "outputs": [],
       "tags": ["quality:heavy"]
     },

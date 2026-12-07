@@ -145,14 +145,22 @@ async function resaveInWps(
   }
 }
 
-function conversionFailureSummary(error: unknown): string {
-  const message = error instanceof Error ? error.message : String(error);
-  const lines = message
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const line = lines.at(-1) ?? "Unknown conversion failure";
-  return line.length > 500 ? `${line.slice(0, 497)}...` : line;
+/** Return the last nonempty line of the first populated diagnostic source,
+ * shortened for case manifests. */
+export function summarizeFailure(
+  sources: readonly (readonly (string | undefined)[])[],
+  fallback = "Unknown conversion failure",
+): string {
+  for (const source of sources) {
+    const lines = source
+      .filter((value): value is string => Boolean(value))
+      .flatMap((value) => value.split(/\r?\n/u))
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const line = lines.at(-1);
+    if (line) return line.length > 500 ? `${line.slice(0, 497)}...` : line;
+  }
+  return fallback;
 }
 
 async function collectRoundtrip(
@@ -192,8 +200,9 @@ async function collectRoundtrip(
     },
   };
 
-  async function collectCandidate(id: keyof typeof groups, pptx: Uint8Array) {
-    if (!pptx.length) throw new Error(`${id} produced an empty presentation`);
+  type CandidateId = "pptxdk" | "ppt-master" | "libreoffice" | "wps";
+
+  async function collectCandidate(id: CandidateId, pptx: Uint8Array) {
     const directory = join(staging, "candidates", id);
     await mkdir(directory, { recursive: true });
     await writeFile(join(directory, "rebuilt.pptx"), pptx);
@@ -202,23 +211,34 @@ async function collectRoundtrip(
     await writeCaptures(staging, id, candidate, exported);
   }
 
-  const built = await pptxdk.rebuild(request.pptx);
-  await collectCandidate("pptxdk", built.pptx);
-  let pptMasterPptx: Uint8Array | undefined;
-  try {
-    const rebuilt = await pptMaster.rebuild(request.pptx);
-    if (!rebuilt.pptx.length)
-      throw new Error("PPT Master produced an empty presentation");
-    pptMasterPptx = rebuilt.pptx;
-  } catch (error) {
-    groups["ppt-master"] = {
-      ...groups["ppt-master"]!,
-      conversionFailure: conversionFailureSummary(error),
-    };
+  /** Record an unrecoverable rebuild failure on one group and keep collecting
+   * the remaining groups. A group without a nonempty rebuild has no candidate. */
+  async function collectRebuilt(
+    id: CandidateId,
+    rebuild: () => Promise<{ pptx: Uint8Array }>,
+  ) {
+    let pptx: Uint8Array;
+    try {
+      pptx = (await rebuild()).pptx;
+      if (!pptx.length)
+        throw new Error(`${groups[id]!.name} produced an empty presentation`);
+    } catch (error) {
+      groups[id]!.conversionFailure = summarizeFailure([
+        [error instanceof Error ? error.message : String(error)],
+      ]);
+      return;
+    }
+    await collectCandidate(id, pptx);
   }
-  if (pptMasterPptx) await collectCandidate("ppt-master", pptMasterPptx);
-  await collectCandidate("libreoffice", await libreoffice.saveAs(request.pptx));
-  await collectCandidate("wps", await resaveInWps(windows, request.pptx));
+
+  await collectRebuilt("pptxdk", () => pptxdk.rebuild(request.pptx));
+  await collectRebuilt("ppt-master", () => pptMaster.rebuild(request.pptx));
+  await collectRebuilt("libreoffice", async () => ({
+    pptx: await libreoffice.saveAs(request.pptx),
+  }));
+  await collectRebuilt("wps", async () => ({
+    pptx: await resaveInWps(windows, request.pptx),
+  }));
   return { groups, referenceEngine };
 }
 

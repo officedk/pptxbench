@@ -16,6 +16,7 @@ const packageRelationships =
 type Picture = {
   embed?: string;
   target?: string;
+  external?: boolean;
   media?: Uint8Array | null;
   cx?: number;
   cy?: number;
@@ -83,7 +84,7 @@ function deck(pictures: readonly (Picture | undefined)[]): Uint8Array {
     );
     files[`ppt/slides/_rels/slide${slide}.xml.rels`] = strToU8(
       `<Relationships xmlns="${packageRelationships}">
-        <Relationship Id="rId2" Type="${documentRelationships}/image" Target="${picture?.target ?? `../media/image${slide}.png`}"/>
+        <Relationship Id="rId2" Type="${documentRelationships}/image" Target="${picture?.target ?? `../media/image${slide}.png`}"${picture?.external ? ' TargetMode="External"' : ""}/>
       </Relationships>`,
     );
     if (picture && picture.media !== null)
@@ -123,6 +124,31 @@ void test("rejects a picture with a zero-height extent", async () => {
   await assert.rejects(
     verifyImages(deck([{ cy: 0 }]), [{ number: 1, withImage: true }]),
     /extent/u,
+  );
+});
+
+void test("rejects a picture with a non-finite extent", async () => {
+  await assert.rejects(
+    verifyImages(deck([{ cx: Number.POSITIVE_INFINITY }]), [
+      { number: 1, withImage: true },
+    ]),
+    /extent/u,
+  );
+});
+
+void test("rejects an external image relationship", async () => {
+  await assert.rejects(
+    verifyImages(
+      deck([
+        {
+          embed: "rId2",
+          target: "https://example.test/image.png",
+          external: true,
+        },
+      ]),
+      [{ number: 1, withImage: true }],
+    ),
+    /external/u,
   );
 });
 

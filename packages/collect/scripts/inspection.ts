@@ -143,6 +143,8 @@ const documentRelationships =
 const packageRelationships =
   "http://schemas.openxmlformats.org/package/2006/relationships";
 
+type Relationship = { target: string; external: boolean };
+
 function first(node: XmlNode, namespace: string, name: string) {
   return node.getElementsByTagNameNS(namespace, name)[0];
 }
@@ -186,15 +188,19 @@ export async function verifyImages(
       "application/xml",
     );
   }
-  function relationships(part: string): Map<string, string> {
-    const result = new Map<string, string>();
+  function relationships(part: string): Map<string, Relationship> {
+    const result = new Map<string, Relationship>();
     if (!entries[part]) return result;
     for (const item of Array.from(
       parse(part).getElementsByTagNameNS(packageRelationships, "Relationship"),
     )) {
       const id = item.getAttribute("Id");
       const target = item.getAttribute("Target");
-      if (id && target) result.set(id, target);
+      if (id && target)
+        result.set(id, {
+          target,
+          external: item.getAttribute("TargetMode") === "External",
+        });
     }
     return result;
   }
@@ -209,7 +215,7 @@ export async function verifyImages(
   const slideTargets = relationships("ppt/_rels/presentation.xml.rels");
   for (const [index, page] of pages.entries()) {
     const id = slideIds[index]!.getAttributeNS(documentRelationships, "id");
-    const target = id && slideTargets.get(id);
+    const target = id ? slideTargets.get(id)?.target : undefined;
     if (!target)
       throw new Error(`Missing slide relationship for slide ${page.number}`);
     const slidePart = posix.resolve("/ppt", target).slice(1);
@@ -242,8 +248,12 @@ export async function verifyImages(
         throw new Error(
           `Slide ${page.number} picture relationship ${embed} is missing`,
         );
+      if (mediaTarget.external)
+        throw new Error(
+          `Slide ${page.number} picture relationship ${embed} is external`,
+        );
       const mediaPart = posix
-        .resolve("/", posix.dirname(slidePart), mediaTarget)
+        .resolve("/", posix.dirname(slidePart), mediaTarget.target)
         .slice(1);
       if (!mediaPart.startsWith("ppt/media/"))
         throw new Error(
@@ -259,7 +269,7 @@ export async function verifyImages(
       const extent = xfrm && first(xfrm, drawing, "ext");
       const cx = Number(extent?.getAttribute("cx"));
       const cy = Number(extent?.getAttribute("cy"));
-      if (!(cx > 0 && cy > 0))
+      if (!(Number.isFinite(cx) && Number.isFinite(cy) && cx > 0 && cy > 0))
         throw new Error(
           `Slide ${page.number} picture extent is not positive (${cx} × ${cy})`,
         );
