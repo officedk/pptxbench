@@ -4,11 +4,11 @@ Reproducible benchmarks for PPTX rendering, editable round trips, and agent work
 
 Git tracks code and synthetic fixtures only. Measured snapshots are pinned as immutable `snapshot-YYYYMMDD` [GitHub Releases](https://github.com/officedk/pptxbench/releases): formal releases track published `@officedk/pptxdk` versions (`releases/latest`); pre-releases track development builds.
 
-| Suite | Question | Report in snapshot |
-| --- | --- | --- |
-| `render-consistency` | How closely do engines render the same PPTX? | `reports/render-consistency/README.md` |
+| Suite                | Question                                                  | Report in snapshot                     |
+| -------------------- | --------------------------------------------------------- | -------------------------------------- |
+| `render-consistency` | How closely do engines render the same PPTX?              | `reports/render-consistency/README.md` |
 | `roundtrip-fidelity` | What survives a PPTX → code/SVG/engine → PPTX round trip? | `reports/roundtrip-fidelity/README.md` |
-| `workflow-perf` | How fast and lean is an agent create/revise + QA loop? | `reports/workflow-perf/README.md` |
+| `workflow-perf`      | How fast and lean is an agent create/revise + QA loop?    | `reports/workflow-perf/README.md`      |
 
 Visual page distance uses `sppd-v1` (0–1, lower is closer).
 
@@ -51,11 +51,3 @@ pnpm snapshot:release <bundle-dir> --tag snapshot-YYYYMMDD [--prerelease]
 ```
 
 `snapshot:pack` checks `@officedk/pptxdk` version parity across all manifests, enforces byte-identical double scoring, and emits the four assets plus `RELEASE.md`. `snapshot:release` verifies `SHA256SUMS`, requires a clean pushed `HEAD` with an unused tag, and publishes via `gh release create`. Release CI then checks out the tag, downloads the assets, verifies checksums, and runs `pnpm replay --check`.
-
-## Checks
-
-```sh
-pnpm check:full
-```
-
-Runs against synthetic in-memory fixtures only—no desktop apps, containers, or snapshots required.
