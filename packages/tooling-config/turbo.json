@@ -25,6 +25,12 @@
       "cache": false,
       "tags": ["work:repair"]
     },
+    "test": {
+      "dependsOn": [],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": [],
+      "tags": ["quality:light"]
+    },
     "typecheck": {
       "dependsOn": [],
       "inputs": [],

@@ -44,14 +44,14 @@ function styledArchive(eastAsianSlot: string, reordered = false) {
     </a:minorFont>
   </a:fontScheme></a:themeElements></a:theme>`;
 
-  parts["[Content_Types].xml"] = parts["[Content_Types].xml"]!.replace(
+  parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace(
     "</Types>",
     `<Override PartName="/pkg/themes/layout.xml" ContentType="application/vnd.openxmlformats-officedocument.themeOverride+xml"/>
      <Override PartName="/pkg/themes/slide.xml" ContentType="application/vnd.openxmlformats-officedocument.themeOverride+xml"/></Types>`,
   );
   parts["pkg/layouts/_rels/a.xml.rels"] = parts[
     "pkg/layouts/_rels/a.xml.rels"
-  ]!.replace(
+  ].replace(
     "</Relationships>",
     `<Relationship Id="override" Type="${r}/themeOverride" Target="../themes/layout.xml"/></Relationships>`,
   );
@@ -61,13 +61,11 @@ function styledArchive(eastAsianSlot: string, reordered = false) {
     "</Relationships>",
     `<Relationship Id="override" Type="${r}/themeOverride" Target="../themes/slide.xml"/></Relationships>`,
   );
-  parts["pkg/themes/layout.xml"] = parts["pkg/themes/theme.xml"]!.replace(
-    "<a:theme xmlns:a",
-    "<a:themeOverride xmlns:a",
-  )
+  parts["pkg/themes/layout.xml"] = parts["pkg/themes/theme.xml"]
+    .replace("<a:theme xmlns:a", "<a:themeOverride xmlns:a")
     .replace("<a:themeElements>", "")
     .replace("</a:themeElements></a:theme>", "</a:themeOverride>");
-  parts["pkg/themes/theme.xml"] = parts["pkg/themes/theme.xml"]!.replace(
+  parts["pkg/themes/theme.xml"] = parts["pkg/themes/theme.xml"].replace(
     "Primary Latin",
     "Master Theme Latin",
   );
@@ -125,7 +123,7 @@ function styledArchive(eastAsianSlot: string, reordered = false) {
     '<d:r><d:rPr><d:latin typeface="Second Slide"/></d:rPr><d:t>Cell</d:t></d:r>',
   );
   if (reordered) {
-    parts["pkg/slides/a.xml"] = parts["pkg/slides/a.xml"]!.replace(
+    parts["pkg/slides/a.xml"] = parts["pkg/slides/a.xml"].replace(
       '<a:r><a:t>A2中</a:t></a:r><a:r><a:rPr lang="ja-JP"/><a:t>漢字かなコーヒー</a:t></a:r>',
       '<a:r><a:rPr lang="ja-JP"/><a:t>漢字かなコーヒー</a:t></a:r><a:r><a:t>A2</a:t></a:r><a:r><a:t>中</a:t></a:r>',
     );

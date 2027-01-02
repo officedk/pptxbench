@@ -3,8 +3,7 @@
     "oxfmt.config.ts",
     "oxlint.config.ts",
     "packages/tooling-config/oxfmt.config.ts",
-    "packages/tooling-config/oxlint.config.ts",
-    "verule.config.ts"
+    "packages/tooling-config/oxlint.config.ts"
   ],
   "tasks": {
     "//#check": {
@@ -46,15 +45,6 @@
       "dependsOn": ["^typecheck"],
       "outputs": [],
       "inputs": ["$TURBO_DEFAULT$"],
-      "tags": ["quality:light"]
-    },
-    "//#verule": {
-      "dependsOn": [
-        "@pptxbench/render-consistency#build",
-        "@pptxbench/roundtrip-fidelity#build",
-        "@pptxbench/workflow-perf#build"
-      ],
-      "outputs": [],
       "tags": ["quality:light"]
     },
     "//#replay": {

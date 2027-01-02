@@ -59,6 +59,7 @@ async function command(
       [execution.message, execution.stdout, execution.stderr]
         .filter(Boolean)
         .join("\n"),
+      { cause: error },
     );
   }
 }

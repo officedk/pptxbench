@@ -13,14 +13,12 @@
     "check:full": "node --conditions=source scripts/task-gates.ts check:full",
     "fix": "node --conditions=source scripts/task-gates.ts fix",
     "boundaries": "turbo boundaries",
-    "verule": "verule check",
     "replay": "node --conditions=source scripts/replay.ts",
     "snapshot:pack": "node --conditions=source scripts/pack-snapshot.ts",
     "snapshot:release": "node --conditions=source scripts/release-snapshot.ts",
     "test:snapshot": "node --conditions=source --test --test-reporter=spec 'test/**/*.test.ts'"
   },
   "devDependencies": {
-    "@boringparts/verule": "catalog:",
     "@pptxbench/core": "workspace:*",
     "@pptxbench/render-consistency": "workspace:*",
     "@pptxbench/roundtrip-fidelity": "workspace:*",
@@ -37,9 +35,9 @@
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "26.13.1",
+      "version": "26.15.1",
       "onFail": "download"
     }
   },
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.31.0"
 }

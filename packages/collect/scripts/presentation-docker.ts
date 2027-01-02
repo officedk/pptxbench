@@ -145,6 +145,7 @@ export async function startCollector(
       } catch (error) {
         throw new Error(
           `PPT Master ${script} failed: ${failureSummary(error)}`,
+          { cause: error },
         );
       }
     }
