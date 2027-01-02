@@ -17,6 +17,7 @@ import {
   inspectTaskGate,
   runTaskGate,
   type TaskGate,
+  type TurboCommand,
 } from "@pptxbench/tooling-config/task-gates";
 
 const entryCommand = "node --conditions=source scripts/task-gates.ts";
@@ -44,9 +45,7 @@ process.stderr.write("Unexpected turbo command");
 process.exit(1);
 `;
 
-function mockTurbo(
-  scenario: MockTurboScenario,
-): readonly [string, ...string[]] {
+function mockTurbo(scenario: MockTurboScenario): TurboCommand {
   return [process.execPath, "-e", mockTurboScript, JSON.stringify(scenario)];
 }
 
@@ -417,6 +416,126 @@ void test("inspectTaskGate rejects malformed query payloads, miswired gates, inv
   assert.ok(
     !result.diagnostics.some((d) =>
       d.includes("@pptxbench/core#check:containers"),
+    ),
+  );
+});
+
+void test("inspectTaskGate accepts valid conditionalVerificationTasks and rejects duplicate, unknown, non-verification, or non-conditional exemptions", () => {
+  const validQuery = makeQueryPayload([
+    {
+      name: "//",
+      tasks: { items: makeRootTasks() },
+    },
+    {
+      name: "@pptxbench/core",
+      tasks: {
+        items: [
+          {
+            name: "test",
+            fullName: "@pptxbench/core#test",
+            tags: ["quality:light"],
+            script: "node --test",
+            command: "node --test",
+          },
+          {
+            name: "test:dist",
+            fullName: "@pptxbench/core#test:dist",
+            tags: ["quality:heavy"],
+            script: "node --test",
+            command: "node --test",
+          },
+          {
+            name: "check:containers",
+            fullName: "@pptxbench/core#check:containers",
+            tags: ["quality:conditional"],
+            script: "node scripts/containers.ts",
+            command: "node scripts/containers.ts",
+          },
+          {
+            name: "verify:desktop",
+            fullName: "@pptxbench/core#verify:desktop",
+            tags: ["quality:conditional"],
+            script: "node scripts/desktop.ts",
+            command: "node scripts/desktop.ts",
+          },
+        ],
+      },
+    },
+  ]);
+
+  const dryRuns = {
+    "//#boundaries,@pptxbench/core#test": JSON.stringify({
+      tasks: [{ taskId: "//#boundaries" }, { taskId: "@pptxbench/core#test" }],
+    }),
+  };
+
+  const allowed = inspectTaskGate(
+    "check",
+    process.cwd(),
+    entryCommand,
+    mockTurbo({ query: validQuery, dryRuns }),
+    { conditionalVerificationTasks: ["@pptxbench/core#check:containers"] },
+  );
+  assert.deepEqual(allowed.diagnostics, []);
+  assert.deepEqual(
+    allowed.conditionalTasks.map((task) => task.fullName),
+    ["@pptxbench/core#check:containers", "@pptxbench/core#verify:desktop"],
+  );
+
+  const invalidAllowlist = inspectTaskGate(
+    "check",
+    process.cwd(),
+    entryCommand,
+    mockTurbo({ query: validQuery, dryRuns }),
+    {
+      conditionalVerificationTasks: [
+        "@pptxbench/core#check:containers",
+        "@pptxbench/core#check:containers",
+        "@pptxbench/core#check:missing",
+        "@pptxbench/core#verify:desktop",
+        "//#check",
+        "@pptxbench/core#test:dist",
+      ],
+    },
+  );
+
+  assert.ok(
+    invalidAllowlist.diagnostics.some(
+      (d) =>
+        d.includes("conditionalVerificationTasks") &&
+        d.includes("duplicate") &&
+        d.includes("@pptxbench/core#check:containers"),
+    ),
+  );
+  assert.ok(
+    invalidAllowlist.diagnostics.some(
+      (d) =>
+        d.includes("conditionalVerificationTasks") &&
+        d.includes("unknown task @pptxbench/core#check:missing"),
+    ),
+  );
+  assert.ok(
+    invalidAllowlist.diagnostics.some(
+      (d) =>
+        d.includes("conditionalVerificationTasks") &&
+        d.includes("@pptxbench/core#verify:desktop") &&
+        d.includes("not a required verification task"),
+    ),
+  );
+  assert.ok(
+    invalidAllowlist.diagnostics.some(
+      (d) =>
+        d.includes("conditionalVerificationTasks") &&
+        d.includes("//#check") &&
+        d.includes("not a required verification task"),
+    ),
+  );
+  assert.ok(
+    invalidAllowlist.diagnostics.some(
+      (d) =>
+        d.includes("conditionalVerificationTasks") &&
+        d.includes("@pptxbench/core#test:dist") &&
+        d.includes("must declare quality:conditional"),
     ),
   );
 });

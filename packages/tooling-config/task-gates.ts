@@ -4,13 +4,16 @@ import { pathToFileURL } from "node:url";
 
 export type TaskGate = "check" | "check:heavy" | "check:full" | "fix";
 
+export type TurboCommand = readonly [string, ...string[]];
+
 /**
  * Optional workspace policy overrides for `task-gates` validation.
  */
 export type TaskGateOptions = {
   /**
-   * Task full names (for example `//#check:containers`) explicitly permitted to
-   * keep `quality:conditional` despite matching a required verification name.
+   * Required verification task full names (for example `@pptxbench/core#check:containers`)
+   * explicitly permitted to declare `quality:conditional`. Duplicate, unknown, non-verification,
+   * or non-`quality:conditional` entries are rejected as stale exemptions.
    */
   readonly conditionalVerificationTasks?: readonly string[];
 };
@@ -90,8 +93,6 @@ function isNonEmptyString(value: unknown): value is string {
 function report(message: string): void {
   process.stderr.write(`${message}\n`);
 }
-
-type TurboCommand = readonly [string, ...string[]];
 
 function runCaptured(
   cwd: string,
@@ -264,11 +265,53 @@ function assignRole(
   return scriptRole;
 }
 
+function validateConditionalVerificationTasks(
+  allowlist: readonly string[],
+  tasksByName: ReadonlyMap<string, TurboTask>,
+): readonly string[] {
+  const diagnostics: string[] = [];
+  const seen = new Set<string>();
+  const reportedDuplicates = new Set<string>();
+  for (const fullName of allowlist) {
+    if (seen.has(fullName)) {
+      if (!reportedDuplicates.has(fullName)) {
+        reportedDuplicates.add(fullName);
+        diagnostics.push(
+          `conditionalVerificationTasks contains duplicate task ${fullName}`,
+        );
+      }
+      continue;
+    }
+    seen.add(fullName);
+
+    const task = tasksByName.get(fullName);
+    if (task === undefined) {
+      diagnostics.push(
+        `conditionalVerificationTasks references unknown task ${fullName} not found in the workspace task directory`,
+      );
+      continue;
+    }
+    if (publicGateTask(task) || !protectedVerificationTask(task)) {
+      diagnostics.push(
+        `conditionalVerificationTasks entry ${fullName} is not a required verification task`,
+      );
+      continue;
+    }
+    if (task.role !== "quality:conditional") {
+      const actualRole = roleTags(task.tags).join(", ") || "none";
+      diagnostics.push(
+        `conditionalVerificationTasks entry ${fullName} must declare quality:conditional, got ${actualRole}`,
+      );
+    }
+  }
+  return diagnostics;
+}
+
 function readTaskDirectory(
   cwd: string,
   entryCommand: string,
   turboCommand: TurboCommand | undefined,
-  conditionalVerificationTasks: ReadonlySet<string>,
+  conditionalVerificationTasks: readonly string[],
 ): {
   readonly tasks: readonly TurboTask[];
   readonly diagnostics: readonly string[];
@@ -305,6 +348,7 @@ function readTaskDirectory(
     };
   }
 
+  const conditionalAllowlist = new Set(conditionalVerificationTasks);
   const diagnostics: string[] = [];
   const tasks: TurboTask[] = [];
   for (const packageItem of packageItems) {
@@ -369,7 +413,7 @@ function readTaskDirectory(
       const role = assignRole(
         taskWithoutRole,
         diagnostics,
-        conditionalVerificationTasks,
+        conditionalAllowlist,
       );
       tasks.push(
         role === undefined ? taskWithoutRole : { ...taskWithoutRole, role },
@@ -384,6 +428,14 @@ function readTaskDirectory(
       diagnostics.push(`Missing root public gate entry ${name}`);
     }
   }
+
+  const tasksByName = new Map(tasks.map((task) => [task.fullName, task]));
+  diagnostics.push(
+    ...validateConditionalVerificationTasks(
+      conditionalVerificationTasks,
+      tasksByName,
+    ),
+  );
 
   return { diagnostics, tasks };
 }
@@ -535,14 +587,11 @@ export function inspectTaskGate(
     };
   }
 
-  const conditionalVerificationTasks = new Set(
-    options?.conditionalVerificationTasks ?? [],
-  );
   const directory = readTaskDirectory(
     cwd,
     entryCommand,
     turboCommand,
-    conditionalVerificationTasks,
+    options?.conditionalVerificationTasks ?? [],
   );
   if (directory.diagnostics.length > 0) {
     return {
