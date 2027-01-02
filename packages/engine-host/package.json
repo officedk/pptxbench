@@ -30,9 +30,9 @@
     "resave-diff": "node --conditions=source src/cli.ts resaveDiff powerpoint"
   },
   "dependencies": {
-    "fflate": "0.8.3",
+    "fflate": "catalog:",
     "mupdf": "1.28.6",
-    "saxes": "^6.0.0",
+    "saxes": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

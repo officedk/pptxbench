@@ -22,30 +22,23 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - "@boringparts/*"
-  - tssae
-  - "@tssae/*"
 
 packages:
   - packages/*
 
 catalog:
-  "@boringparts/verule": 0.2.1
+  "@types/mdast": ^4.0.4
   "@types/node": ^26.0.0
-  oxfmt: ^0.79.0
-  oxlint: 1.94.0
-  tsrs: 7.1.0-beta.tsrs4
-  turbo: 2.11.13
-  typescript-7: npm:typescript@^7.0.2
+  fflate: ^0.8.4
+  oxfmt: ^0.85.0
+  oxlint: 1.100.0
+  saxes: ^6.0.0
+  sharp: ^0.35.6
+  tsrs: 7.1.2
+  turbo: 2.11.19
+  typescript-7: npm:typescript@^7.1.2
   zod: ^4.6.7
 
 catalogs:
   node-24:
     "@types/node": ~24.0.0
-
-packageExtensions:
-  tssae@0.2.1:
-    dependencies:
-      "@pptxbench/tssae-wasi": file:packages/tooling-config/vendor/tssae-wasi/tssae-wasi.tgz
-
-patchedDependencies:
-  tssae@0.2.1: packages/tooling-config/vendor/tssae-wasi/tssae@0.2.1.patch

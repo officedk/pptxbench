@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -47,13 +48,15 @@ export async function generateAnthropic(
   pages: ProjectPage[],
 ): Promise<void> {
   const PptxGenJS = require("pptxgenjs") as new () => Presentation;
-  const { applyTheme } =
-    require("../../vendor/pptx/scripts/apply_theme.js") as {
-      applyTheme: (
-        pptx: string,
-        theme: typeof import("./project.ts").theme,
-      ) => Promise<void>;
-    };
+  // The collector container sets WORKDIR to /opt/pptxbench where vendor/pptx/ is staged.
+  const { applyTheme } = require(
+    resolve(process.cwd(), "vendor/pptx/scripts/apply_theme.js"),
+  ) as {
+    applyTheme: (
+      pptx: string,
+      theme: typeof import("./project.ts").theme,
+    ) => Promise<void>;
+  };
   const deck = new PptxGenJS();
   deck.defineLayout({
     name: "Relay canvas",

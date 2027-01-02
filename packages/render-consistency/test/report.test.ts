@@ -75,7 +75,7 @@ void test("an offline output package keeps partial coverage, literal labels, ori
     report.groups[1]!.pages.map((x) => x.status),
     ["ok", "missing", "invalid-png", "size-mismatch"],
   );
-  const original = report.groups[0]!.pages[0]!;
+  const original = report.groups[0].pages[0]!;
   assert.equal(original.status, "ok");
   if (original.status === "ok")
     assert.deepEqual(await readFile(path.join(detached, original.asset)), png);
@@ -85,7 +85,7 @@ void test("an offline output package keeps partial coverage, literal labels, ori
   assert.ok(md.includes("0.000 (4/4)"));
   assert.ok(md.includes("0.000 (1/4)"));
   assert.ok(md.includes("— (0/4)"));
-  const figure = pair.pages[0]!.figure;
+  const figure = pair.pages[0].figure;
   assert.ok(md.includes(figure));
   await rm(path.join(detached, figure));
   await assert.rejects(validateOutput(detached), (error) =>

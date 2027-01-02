@@ -1,6 +1,9 @@
 {
   "extends": ["//"],
   "tags": ["app"],
+  "boundaries": {
+    "implicitDependencies": ["@officedk/pptxdk", "pptxgenjs"]
+  },
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
